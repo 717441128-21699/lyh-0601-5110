@@ -1,0 +1,451 @@
+.page {
+  max-width: 1400px;
+}
+
+.filter-tabs {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 20px;
+}
+
+.filter-tab {
+  padding: 8px 20px;
+  border-radius: 20px;
+  background: rgba(255, 255, 255, 0.05);
+  color: rgba(255, 255, 255, 0.6);
+  font-size: 13px;
+  transition: all 0.2s;
+}
+
+.filter-tab.active {
+  background: linear-gradient(135deg, #9333ea, #3b82f6);
+  color: #fff;
+}
+
+.comp-hub {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.matchmaking-card {
+  background: linear-gradient(135deg, rgba(147, 51, 234, 0.2), rgba(59, 130, 246, 0.2));
+  border: 1px solid rgba(147, 51, 234, 0.4);
+  border-radius: 20px;
+  padding: 32px;
+  text-align: center;
+}
+
+.matchmaking-card h2 {
+  font-size: 24px;
+  margin-bottom: 8px;
+}
+
+.card-desc {
+  color: rgba(255, 255, 255, 0.5);
+  margin-bottom: 16px;
+}
+
+.skill-actions {
+  margin-bottom: 20px;
+}
+
+.queue-hint {
+  margin-top: 12px;
+  color: #22d3ee;
+  font-size: 13px;
+}
+
+.btn-primary.big {
+  padding: 16px 48px;
+  font-size: 16px;
+}
+
+.btn-primary.small {
+  padding: 8px 16px;
+  font-size: 13px;
+}
+
+.btn-primary.full {
+  width: 100%;
+}
+
+.section {
+  margin-top: 24px;
+}
+
+.section-title {
+  font-size: 18px;
+  font-weight: 600;
+  margin-bottom: 16px;
+}
+
+.comp-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+  gap: 16px;
+}
+
+.comp-card {
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 16px;
+  padding: 20px;
+}
+
+.comp-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 12px;
+}
+
+.comp-header h3 {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.comp-timer {
+  padding: 4px 10px;
+  background: rgba(239, 68, 68, 0.2);
+  color: #f87171;
+  border-radius: 20px;
+  font-size: 12px;
+  font-weight: 600;
+  font-family: monospace;
+}
+
+.comp-info {
+  display: flex;
+  gap: 16px;
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.5);
+  margin-bottom: 12px;
+}
+
+.blueprint-scores {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+
+.bp-score {
+  padding: 6px 10px;
+  background: rgba(255, 255, 255, 0.05);
+  border-radius: 8px;
+  font-size: 11px;
+}
+
+.bp-score strong {
+  display: block;
+  color: #22d3ee;
+  font-size: 14px;
+}
+
+.comp-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.select-input {
+  flex: 1;
+  padding: 8px 12px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.05);
+  color: #fff;
+  font-size: 13px;
+}
+
+.select-input option {
+  background: #1e293b;
+}
+
+.form-group.inline {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.form-group.inline label {
+  font-size: 13px;
+  color: rgba(255, 255, 255, 0.7);
+  white-space: nowrap;
+}
+
+.form-group.inline input {
+  width: 100px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.05);
+  color: #fff;
+}
+
+.trade-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 16px;
+}
+
+.trade-card {
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 16px;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.trade-type-badge {
+  align-self: flex-start;
+  padding: 4px 10px;
+  border-radius: 20px;
+  background: rgba(59, 130, 246, 0.2);
+  color: #60a5fa;
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.trade-item-name {
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.trade-score {
+  font-size: 13px;
+  color: #22d3ee;
+}
+
+.trade-seller {
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.4);
+}
+
+.trade-price-info {
+  margin: 8px 0;
+}
+
+.trade-price {
+  font-size: 24px;
+  font-weight: 700;
+  color: #fbbf24;
+}
+
+.trade-suggested {
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.4);
+  margin-top: 2px;
+}
+
+.empty-state.small {
+  padding: 40px 20px;
+}
+
+.empty-state.small p {
+  color: rgba(255, 255, 255, 0.4);
+}
+
+.guild-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 16px;
+  margin-bottom: 24px;
+}
+
+.guild-buildings {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 16px;
+  margin-bottom: 24px;
+}
+
+.guild-building-card {
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 16px;
+  padding: 20px;
+}
+
+.guild-building-card h3 {
+  font-size: 16px;
+  margin-bottom: 8px;
+}
+
+.guild-building-card p {
+  font-size: 13px;
+  color: rgba(255, 255, 255, 0.6);
+  margin-bottom: 8px;
+}
+
+.upgrade-cost {
+  color: #fbbf24 !important;
+  font-size: 12px !important;
+}
+
+.contribute-form {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  flex-wrap: wrap;
+  padding: 20px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 16px;
+}
+
+.member-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.member-row {
+  display: flex;
+  align-items: center;
+  padding: 12px 16px;
+  background: rgba(255, 255, 255, 0.03);
+  border-radius: 10px;
+  gap: 16px;
+}
+
+.member-name {
+  flex: 1;
+  font-weight: 500;
+}
+
+.member-role {
+  padding: 3px 10px;
+  border-radius: 20px;
+  background: rgba(147, 51, 234, 0.2);
+  color: #c4b5fd;
+  font-size: 11px;
+}
+
+.member-contrib {
+  color: rgba(255, 255, 255, 0.5);
+  font-size: 12px;
+}
+
+.guild-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 16px;
+}
+
+.guild-card {
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 16px;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.guild-card h3 {
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.guild-meta {
+  display: flex;
+  gap: 16px;
+  font-size: 13px;
+  color: rgba(255, 255, 255, 0.5);
+}
+
+.lb-table-wrap {
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 16px;
+  overflow: hidden;
+}
+
+.lb-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.lb-table th {
+  padding: 16px 20px;
+  text-align: left;
+  background: rgba(255, 255, 255, 0.03);
+  font-size: 13px;
+  color: rgba(255, 255, 255, 0.6);
+  font-weight: 500;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.lb-table td {
+  padding: 14px 20px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.03);
+  font-size: 14px;
+}
+
+.lb-table tr:last-child td {
+  border-bottom: none;
+}
+
+.rank-col {
+  width: 80px;
+}
+
+.rank-badge {
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.user-col {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.lb-avatar {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  font-weight: 700;
+}
+
+.lb-username {
+  font-weight: 500;
+}
+
+.loading-cell {
+  text-align: center;
+  padding: 60px 20px !important;
+  color: rgba(255, 255, 255, 0.4);
+}
+
+.charts-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 20px;
+}
+
+@media (max-width: 900px) {
+  .charts-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.chart-card {
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 16px;
+  padding: 24px;
+}
+
+.chart-card h3 {
+  font-size: 15px;
+  font-weight: 600;
+  margin-bottom: 16px;
+}

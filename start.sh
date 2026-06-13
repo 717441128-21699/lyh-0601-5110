@@ -1,0 +1,33 @@
+#!/bin/bash
+echo "============================================"
+echo "  Magic City Planner - Startup Script"
+echo "============================================"
+echo ""
+
+echo "[1/4] Starting PostgreSQL and Redis via Docker..."
+docker compose up -d
+if [ $? -ne 0 ]; then
+    echo "Docker failed. Is Docker running?"
+    exit 1
+fi
+
+sleep 3
+
+echo ""
+echo "[2/4] Installing dependencies..."
+npm install
+
+echo ""
+echo "[3/4] Building shared module..."
+(cd shared && npm run build)
+
+echo ""
+echo "[4/4] Starting backend and frontend..."
+echo ""
+echo "Backend:  http://localhost:3001"
+echo "Frontend: http://localhost:3000"
+echo ""
+echo "Press Ctrl+C to stop all services."
+echo ""
+
+npm run dev

@@ -1,0 +1,141 @@
+export type CityStyle = 'classical' | 'elven' | 'elemental';
+
+export type BuildingType = 'residential' | 'commercial' | 'magic_tower' | 'park' | 'road';
+
+export type UserRole = 'member' | 'planner' | 'architect' | 'chief';
+
+export type CompetitionStatus = 'waiting' | 'in_progress' | 'finished';
+
+export type TradeStatus = 'listed' | 'sold' | 'cancelled';
+
+export type GuildRole = 'member' | 'officer' | 'leader';
+
+export interface Position {
+  x: number;
+  y: number;
+}
+
+export interface Building {
+  id: string;
+  type: BuildingType;
+  style: CityStyle;
+  position: Position;
+  level: number;
+}
+
+export interface CityEvent {
+  id: string;
+  type: 'traffic_jam' | 'magic_depletion' | 'architecture_inspiration';
+  severity: number;
+  message: string;
+  timestamp: number;
+}
+
+export interface CityMetrics {
+  prosperity: number;
+  magicEfficiency: number;
+  satisfaction: number;
+  totalScore: number;
+}
+
+export interface City {
+  id: string;
+  userId: string;
+  name: string;
+  style: CityStyle;
+  buildings: Building[];
+  gridSize: number;
+  metrics: CityMetrics;
+  events: CityEvent[];
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface User {
+  id: string;
+  username: string;
+  email: string;
+  role: UserRole;
+  level: number;
+  exp: number;
+  coins: number;
+  points: number;
+  guildId: string | null;
+  guildRole: GuildRole | null;
+  createdAt: number;
+}
+
+export interface Skill {
+  id: string;
+  name: 'teleport_building' | 'beautify_environment';
+  cooldown: number;
+  lastUsed: number;
+}
+
+export interface Competition {
+  id: string;
+  title: string;
+  status: CompetitionStatus;
+  startTime: number;
+  endTime: number;
+  participants: string[];
+  judges: string[];
+  cityBlueprints: { userId: string; city: City; score: number }[];
+  winnerId: string | null;
+}
+
+export interface TradeListing {
+  id: string;
+  sellerId: string;
+  buyerId: string | null;
+  itemType: 'blueprint' | 'drawing';
+  itemData: any;
+  price: number;
+  suggestedPriceMin: number;
+  suggestedPriceMax: number;
+  status: TradeStatus;
+  createdAt: number;
+  soldAt: number | null;
+}
+
+export interface Guild {
+  id: string;
+  name: string;
+  leaderId: string;
+  members: { userId: string; role: GuildRole; contribution: number }[];
+  planningCenterLevel: number;
+  materialBankLevel: number;
+  totalGold: number;
+  totalMaterials: number;
+  createdAt: number;
+}
+
+export interface WeeklyReport {
+  weekStart: number;
+  weekEnd: number;
+  styleUsageHeatmap: Record<CityStyle, number>;
+  competitionScoreCurve: number[];
+  tradePriceTrends: { date: string; avgPrice: number }[];
+  energyRadar: {
+    prosperity: number;
+    magicEfficiency: number;
+    satisfaction: number;
+    creativity: number;
+    connectivity: number;
+  };
+}
+
+export interface LeaderboardEntry {
+  userId: string;
+  username: string;
+  cityScore: number;
+  buildingFavorites: number;
+  guildContribution: number;
+  rank: number;
+}
+
+export interface WSMessage {
+  type: string;
+  data: any;
+  timestamp: number;
+}

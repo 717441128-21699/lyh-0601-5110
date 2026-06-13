@@ -1,4 +1,4 @@
-import type { User, City, Competition, TradeListing, Guild, LeaderboardEntry, WeeklyReport } from '@shared/types';
+import type { User, City, Competition, TradeListing, Guild, GuildApplication, LeaderboardEntry, WeeklyReport } from '@shared/types';
 import api from './client';
 
 export const authApi = {
@@ -46,6 +46,16 @@ export const guildApi = {
   get: (id: string) => api.get<Guild>(`/guilds/${id}`).then(r => r.data),
   create: (name: string) => api.post<Guild>('/guilds', { name }).then(r => r.data),
   join: (id: string) => api.post<Guild>(`/guilds/${id}/join`).then(r => r.data),
+  apply: (id: string, message?: string) =>
+    api.post(`/guilds/${id}/apply`, { message }).then(r => r.data),
+  getApplications: (id: string) =>
+    api.get<GuildApplication[]>(`/guilds/${id}/applications`).then(r => r.data),
+  approveApplication: (guildId: string, appId: string) =>
+    api.post<Guild>(`/guilds/${guildId}/applications/${appId}/approve`).then(r => r.data),
+  rejectApplication: (guildId: string, appId: string) =>
+    api.post(`/guilds/${guildId}/applications/${appId}/reject`).then(r => r.data),
+  promoteMember: (guildId: string, userId: string, newRole: string) =>
+    api.post<Guild>(`/guilds/${guildId}/members/${userId}/promote`, { newRole }).then(r => r.data),
   contribute: (id: string, gold: number, materials: number) =>
     api.post<Guild>(`/guilds/${id}/contribute`, { gold, materials }).then(r => r.data),
   upgrade: (id: string, buildingType: string) =>
@@ -53,6 +63,19 @@ export const guildApi = {
 };
 
 export const leaderboardApi = {
-  list: () => api.get<LeaderboardEntry[]>('/leaderboard').then(r => r.data),
+  list: (type?: 'city_score' | 'building_favorites' | 'guild_contribution') =>
+    api.get<LeaderboardEntry[]>('/leaderboard', { params: { type } }).then(r => r.data),
   report: () => api.get<WeeklyReport>('/leaderboard/report').then(r => r.data),
+};
+
+export interface UserSkill {
+  id: string;
+  name: string;
+  cooldown: number;
+  lastUsed: number;
+  remainingCooldown: number;
+}
+
+export const skillApi = {
+  list: () => api.get<UserSkill[]>('/skills').then(r => r.data),
 };

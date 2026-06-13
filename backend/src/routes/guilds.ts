@@ -2,7 +2,8 @@ import { Router } from 'express';
 import { authMiddleware, AuthRequest } from '../middleware/auth';
 import {
   createGuild, getGuildById, joinGuild, contributeToGuild,
-  upgradeGuildBuilding, listGuilds,
+  upgradeGuildBuilding, listGuilds, applyGuild, getGuildApplications,
+  approveApplication, rejectApplication, promoteMember,
 } from '../services/guildService';
 
 const router = Router();
@@ -40,6 +41,53 @@ router.post('/', async (req: AuthRequest, res) => {
 router.post('/:id/join', async (req: AuthRequest, res) => {
   try {
     const guild = await joinGuild(req.userId!, req.params.id);
+    res.json(guild);
+  } catch (err: any) {
+    res.status(400).json({ error: err.message });
+  }
+});
+
+router.post('/:id/apply', async (req: AuthRequest, res) => {
+  try {
+    const { message } = req.body;
+    const app = await applyGuild(req.userId!, req.params.id, message || '');
+    res.json(app);
+  } catch (err: any) {
+    res.status(400).json({ error: err.message });
+  }
+});
+
+router.get('/:id/applications', async (req: AuthRequest, res) => {
+  try {
+    const apps = await getGuildApplications(req.params.id);
+    res.json(apps);
+  } catch (err: any) {
+    res.status(400).json({ error: err.message });
+  }
+});
+
+router.post('/:id/applications/:appId/approve', async (req: AuthRequest, res) => {
+  try {
+    const guild = await approveApplication(req.params.id, req.params.appId, req.userId!);
+    res.json(guild);
+  } catch (err: any) {
+    res.status(400).json({ error: err.message });
+  }
+});
+
+router.post('/:id/applications/:appId/reject', async (req: AuthRequest, res) => {
+  try {
+    await rejectApplication(req.params.id, req.params.appId, req.userId!);
+    res.json({ success: true });
+  } catch (err: any) {
+    res.status(400).json({ error: err.message });
+  }
+});
+
+router.post('/:id/members/:userId/promote', async (req: AuthRequest, res) => {
+  try {
+    const { newRole } = req.body;
+    const guild = await promoteMember(req.params.id, req.params.userId, newRole, req.userId!);
     res.json(guild);
   } catch (err: any) {
     res.status(400).json({ error: err.message });

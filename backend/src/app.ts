@@ -8,6 +8,7 @@ import competitionRoutes from './routes/competitions';
 import tradeRoutes from './routes/trade';
 import guildRoutes from './routes/guilds';
 import leaderboardRoutes from './routes/leaderboard';
+import skillRoutes from './routes/skills';
 import { setupWebSocket } from './websocket';
 
 const app = express();
@@ -26,6 +27,7 @@ app.use('/api/competitions', competitionRoutes);
 app.use('/api/trade', tradeRoutes);
 app.use('/api/guilds', guildRoutes);
 app.use('/api/leaderboard', leaderboardRoutes);
+app.use('/api/skills', skillRoutes);
 
 setupWebSocket(server);
 

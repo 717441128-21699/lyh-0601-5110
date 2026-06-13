@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { competitionApi, cityApi } from '../api';
 import { useAppStore } from '../store/appStore';
+import { useSkillCooldown } from '../hooks/useSkillCooldown';
 import type { Competition, City } from '@shared/types';
 import '../styles/pages.css';
 
@@ -12,6 +13,7 @@ export default function CompetitionPage() {
   const [selectedCityId, setSelectedCityId] = useState<string>('');
   const [loading, setLoading] = useState(false);
   const { addNotification, wsMessages } = useAppStore();
+  const { getSkill, triggerCooldown, formatRemaining } = useSkillCooldown();
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -62,8 +64,14 @@ export default function CompetitionPage() {
   };
 
   const handleBeautify = async () => {
+    const skill = getSkill('beautify_environment');
+    if (!skill.ready) {
+      addNotification('error', `美化技能冷却中，剩余 ${formatRemaining(skill.remaining)}`);
+      return;
+    }
     try {
       const result = await competitionApi.useBeautify();
+      triggerCooldown('beautify_environment', result.cooldown || 60000);
       addNotification('success', `美化环境技能已使用，评分+${result.bonus}`);
     } catch (err: any) {
       addNotification('error', err.response?.data?.error || '技能使用失败');
@@ -89,7 +97,15 @@ export default function CompetitionPage() {
           <h2>快速匹配</h2>
           <p className="card-desc">系统自动匹配实力相当的对手，5分钟限时对决</p>
           <div className="skill-actions">
-            <button className="btn-secondary" onClick={handleBeautify}>🌿 美化环境（+评分）</button>
+            <button
+              className="btn-secondary"
+              onClick={handleBeautify}
+              disabled={!getSkill('beautify_environment').ready}
+            >
+              🌿 美化环境（+评分）
+              {!getSkill('beautify_environment').ready &&
+                ` [${formatRemaining(getSkill('beautify_environment').remaining)}]`}
+            </button>
           </div>
           <button
             className="btn-primary big"

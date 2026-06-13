@@ -115,6 +115,18 @@ CREATE TABLE IF NOT EXISTS guild_members (
     PRIMARY KEY (guild_id, user_id)
 );
 
+CREATE TABLE IF NOT EXISTS guild_applications (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    guild_id UUID NOT NULL REFERENCES guilds(id) ON DELETE CASCADE,
+    user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    status VARCHAR(20) NOT NULL DEFAULT 'pending',
+    message TEXT NOT NULL DEFAULT '',
+    created_at BIGINT NOT NULL DEFAULT EXTRACT(EPOCH FROM NOW()) * 1000,
+    UNIQUE(guild_id, user_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_guild_apps_status ON guild_applications(status);
+
 CREATE TABLE IF NOT EXISTS leaderboard_cache (
     id SERIAL PRIMARY KEY,
     cache_type VARCHAR(50) NOT NULL,

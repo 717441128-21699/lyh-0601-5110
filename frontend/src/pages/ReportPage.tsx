@@ -1,16 +1,21 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import {
   RadarChart, PolarGrid, PolarAngleAxis, PolarRadiusAxis, Radar,
   LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
   BarChart, Bar,
 } from 'recharts';
+import jsPDF from 'jspdf';
+import html2canvas from 'html2canvas';
 import { leaderboardApi } from '../api';
 import type { WeeklyReport, CityStyle } from '@shared/types';
 import '../styles/pages.css';
+import '../styles/report.css';
 
 export default function ReportPage() {
   const [report, setReport] = useState<WeeklyReport | null>(null);
   const [loading, setLoading] = useState(true);
+  const [exporting, setExporting] = useState(false);
+  const reportRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     loadReport();
@@ -56,15 +61,69 @@ export default function ReportPage() {
     score: s,
   }));
 
-  const handleExport = () => {
+  const avgScore = report.competitionScoreCurve.length > 0
+    ? (report.competitionScoreCurve.reduce((a, b) => a + b, 0) / report.competitionScoreCurve.length).toFixed(2)
+    : 'N/A';
+
+  const totalCities = Object.values(report.styleUsageHeatmap).reduce((a, b) => a + b, 0);
+
+  const handleExportPDF = async () => {
+    if (!reportRef.current || exporting) return;
+    setExporting(true);
+
+    try {
+      const canvas = await html2canvas(reportRef.current, {
+        scale: 2,
+        backgroundColor: '#0f172a',
+        useCORS: true,
+        logging: false,
+      });
+
+      const imgData = canvas.toDataURL('image/png');
+      const pdf = new jsPDF('p', 'mm', 'a4');
+      const pageWidth = pdf.internal.pageSize.getWidth();
+      const pageHeight = pdf.internal.pageSize.getHeight();
+      const imgWidth = pageWidth - 20;
+      const imgHeight = (canvas.height * imgWidth) / canvas.width;
+
+      pdf.setFontSize(20);
+      pdf.setTextColor(147, 51, 234);
+      pdf.text('Magic City Weekly Report', 105, 15, { align: 'center' });
+      pdf.setFontSize(10);
+      pdf.setTextColor(148, 163, 184);
+      pdf.text(`Generated: ${new Date().toLocaleString()}`, 105, 22, { align: 'center' });
+
+      let heightLeft = imgHeight;
+      let position = 28;
+
+      pdf.addImage(imgData, 'PNG', 10, position, imgWidth, imgHeight);
+      heightLeft -= (pageHeight - 35);
+
+      while (heightLeft > 0) {
+        position = heightLeft - imgHeight + 10;
+        pdf.addPage();
+        pdf.addImage(imgData, 'PNG', 10, position, imgWidth, imgHeight);
+        heightLeft -= (pageHeight - 20);
+      }
+
+      pdf.save(`magic-city-report-${new Date().toISOString().slice(0, 10)}.pdf`);
+    } catch (err) {
+      console.error('PDF export failed:', err);
+    } finally {
+      setExporting(false);
+    }
+  };
+
+  const handleExportTXT = () => {
     const content = `
 魔法都市周报
 生成时间：${new Date().toLocaleString()}
 
 【风格使用率热力图】
-古典风格：${report.styleUsageHeatmap.classical} 座
-精灵风格：${report.styleUsageHeatmap.elven} 座
-元素风格：${report.styleUsageHeatmap.elemental} 座
+总城市数：${totalCities} 座
+古典风格：${report.styleUsageHeatmap.classical} 座 (${totalCities ? Math.round(report.styleUsageHeatmap.classical / totalCities * 100) : 0}%)
+精灵风格：${report.styleUsageHeatmap.elven} 座 (${totalCities ? Math.round(report.styleUsageHeatmap.elven / totalCities * 100) : 0}%)
+元素风格：${report.styleUsageHeatmap.elemental} 座 (${totalCities ? Math.round(report.styleUsageHeatmap.elemental / totalCities * 100) : 0}%)
 
 【城市能量雷达】
 繁荣度：${report.energyRadar.prosperity}
@@ -72,13 +131,17 @@ export default function ReportPage() {
 满意度：${report.energyRadar.satisfaction}
 创造力：${report.energyRadar.creativity}
 连通性：${report.energyRadar.connectivity}
+综合能量指数：${Math.round((report.energyRadar.prosperity + report.energyRadar.magicEfficiency + report.energyRadar.satisfaction + report.energyRadar.creativity + report.energyRadar.connectivity) / 5)}
 
 【大赛评分曲线】
 共 ${report.competitionScoreCurve.length} 场比赛
-平均分：${report.competitionScoreCurve.length > 0 ? (report.competitionScoreCurve.reduce((a, b) => a + b, 0) / report.competitionScoreCurve.length).toFixed(2) : 'N/A'}
+平均分：${avgScore}
+最高分：${report.competitionScoreCurve.length > 0 ? Math.max(...report.competitionScoreCurve).toFixed(2) : 'N/A'}
 
 【交易价格走势】
-${report.tradePriceTrends.map(t => `${t.date}: 均价 ${t.avgPrice} 金币`).join('\n')}
+${report.tradePriceTrends.length > 0
+  ? report.tradePriceTrends.map(t => `${t.date}: 均价 ${t.avgPrice} 金币`).join('\n')
+  : '暂无数据'}
     `.trim();
 
     const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
@@ -95,74 +158,102 @@ ${report.tradePriceTrends.map(t => `${t.date}: 均价 ${t.avgPrice} 金币`).joi
       <div className="page-header">
         <div>
           <h1 className="page-title">📈 城市产业周报</h1>
-          <p className="page-subtitle">魔法都市产业数据洞察</p>
+          <p className="page-subtitle">魔法都市产业数据洞察 · 可导出PDF分享打印</p>
         </div>
-        <button className="btn-primary" onClick={handleExport}>📥 导出报告</button>
+        <div className="export-actions">
+          <button className="btn-secondary" onClick={handleExportTXT}>📄 导出文本</button>
+          <button className="btn-primary" onClick={handleExportPDF} disabled={exporting}>
+            {exporting ? '⏳ 生成中...' : '📥 导出PDF'}
+          </button>
+        </div>
       </div>
 
-      <div className="charts-grid">
-        <div className="chart-card">
-          <h3>🗺️ 城市能量雷达图</h3>
-          <ResponsiveContainer width="100%" height={320}>
-            <RadarChart data={radarData}>
-              <PolarGrid stroke="rgba(255,255,255,0.1)" />
-              <PolarAngleAxis dataKey="subject" tick={{ fill: '#94a3b8', fontSize: 12 }} />
-              <PolarRadiusAxis angle={30} domain={[0, 100]} tick={{ fill: '#64748b', fontSize: 10 }} />
-              <Radar name="指数" dataKey="value" stroke="#9333ea" fill="#9333ea" fillOpacity={0.5} />
-            </RadarChart>
-          </ResponsiveContainer>
+      <div className="report-content" ref={reportRef}>
+        <div className="report-summary">
+          <div className="summary-item">
+            <span className="summary-label">本周新增城市</span>
+            <span className="summary-value">{totalCities}</span>
+          </div>
+          <div className="summary-item">
+            <span className="summary-label">大赛场次</span>
+            <span className="summary-value">{report.competitionScoreCurve.length}</span>
+          </div>
+          <div className="summary-item">
+            <span className="summary-label">大赛平均分</span>
+            <span className="summary-value highlight-cyan">{avgScore}</span>
+          </div>
+          <div className="summary-item">
+            <span className="summary-label">综合能量指数</span>
+            <span className="summary-value highlight-purple">
+              {Math.round((report.energyRadar.prosperity + report.energyRadar.magicEfficiency + report.energyRadar.satisfaction + report.energyRadar.creativity + report.energyRadar.connectivity) / 5)}
+            </span>
+          </div>
         </div>
 
-        <div className="chart-card">
-          <h3>🎨 各风格使用率</h3>
-          <ResponsiveContainer width="100%" height={320}>
-            <BarChart data={styleData}>
-              <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" />
-              <XAxis dataKey="name" tick={{ fill: '#94a3b8' }} />
-              <YAxis tick={{ fill: '#94a3b8' }} />
-              <Tooltip
-                contentStyle={{ background: '#1e293b', border: '1px solid #334155', borderRadius: 8 }}
-                labelStyle={{ color: '#e2e8f0' }}
-              />
-              <Bar dataKey="count" radius={[8, 8, 0, 0]}>
-                {styleData.map((entry, i) => (
-                  <rect key={i} fill={entry.fill} />
-                ))}
-              </Bar>
-            </BarChart>
-          </ResponsiveContainer>
-        </div>
+        <div className="charts-grid">
+          <div className="chart-card">
+            <h3>🗺️ 城市能量雷达图</h3>
+            <ResponsiveContainer width="100%" height={320}>
+              <RadarChart data={radarData}>
+                <PolarGrid stroke="rgba(255,255,255,0.1)" />
+                <PolarAngleAxis dataKey="subject" tick={{ fill: '#94a3b8', fontSize: 12 }} />
+                <PolarRadiusAxis angle={30} domain={[0, 100]} tick={{ fill: '#64748b', fontSize: 10 }} />
+                <Radar name="指数" dataKey="value" stroke="#9333ea" fill="#9333ea" fillOpacity={0.5} />
+              </RadarChart>
+            </ResponsiveContainer>
+          </div>
 
-        <div className="chart-card">
-          <h3>📊 大赛评分曲线</h3>
-          <ResponsiveContainer width="100%" height={280}>
-            <LineChart data={scoreData}>
-              <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" />
-              <XAxis dataKey="match" tick={{ fill: '#94a3b8', fontSize: 10 }} />
-              <YAxis tick={{ fill: '#94a3b8' }} />
-              <Tooltip
-                contentStyle={{ background: '#1e293b', border: '1px solid #334155', borderRadius: 8 }}
-                labelStyle={{ color: '#e2e8f0' }}
-              />
-              <Line type="monotone" dataKey="score" stroke="#22d3ee" strokeWidth={3} dot={{ fill: '#22d3ee' }} />
-            </LineChart>
-          </ResponsiveContainer>
-        </div>
+          <div className="chart-card">
+            <h3>🎨 各风格使用率热力图</h3>
+            <ResponsiveContainer width="100%" height={320}>
+              <BarChart data={styleData}>
+                <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" />
+                <XAxis dataKey="name" tick={{ fill: '#94a3b8' }} />
+                <YAxis tick={{ fill: '#94a3b8' }} />
+                <Tooltip
+                  contentStyle={{ background: '#1e293b', border: '1px solid #334155', borderRadius: 8 }}
+                  labelStyle={{ color: '#e2e8f0' }}
+                />
+                <Bar dataKey="count" radius={[8, 8, 0, 0]}>
+                  {styleData.map((entry, i) => (
+                    <rect key={i} fill={entry.fill} />
+                  ))}
+                </Bar>
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
 
-        <div className="chart-card">
-          <h3>💰 交易价格走势</h3>
-          <ResponsiveContainer width="100%" height={280}>
-            <LineChart data={priceData}>
-              <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" />
-              <XAxis dataKey="date" tick={{ fill: '#94a3b8' }} />
-              <YAxis tick={{ fill: '#94a3b8' }} />
-              <Tooltip
-                contentStyle={{ background: '#1e293b', border: '1px solid #334155', borderRadius: 8 }}
-                labelStyle={{ color: '#e2e8f0' }}
-              />
-              <Line type="monotone" dataKey="avgPrice" stroke="#fbbf24" strokeWidth={3} dot={{ fill: '#fbbf24' }} />
-            </LineChart>
-          </ResponsiveContainer>
+          <div className="chart-card">
+            <h3>📊 大赛评分曲线</h3>
+            <ResponsiveContainer width="100%" height={280}>
+              <LineChart data={scoreData}>
+                <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" />
+                <XAxis dataKey="match" tick={{ fill: '#94a3b8', fontSize: 10 }} />
+                <YAxis tick={{ fill: '#94a3b8' }} />
+                <Tooltip
+                  contentStyle={{ background: '#1e293b', border: '1px solid #334155', borderRadius: 8 }}
+                  labelStyle={{ color: '#e2e8f0' }}
+                />
+                <Line type="monotone" dataKey="score" stroke="#22d3ee" strokeWidth={3} dot={{ fill: '#22d3ee' }} />
+              </LineChart>
+            </ResponsiveContainer>
+          </div>
+
+          <div className="chart-card">
+            <h3>💰 交易价格走势</h3>
+            <ResponsiveContainer width="100%" height={280}>
+              <LineChart data={priceData}>
+                <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" />
+                <XAxis dataKey="date" tick={{ fill: '#94a3b8' }} />
+                <YAxis tick={{ fill: '#94a3b8' }} />
+                <Tooltip
+                  contentStyle={{ background: '#1e293b', border: '1px solid #334155', borderRadius: 8 }}
+                  labelStyle={{ color: '#e2e8f0' }}
+                />
+                <Line type="monotone" dataKey="avgPrice" stroke="#fbbf24" strokeWidth={3} dot={{ fill: '#fbbf24' }} />
+              </LineChart>
+            </ResponsiveContainer>
+          </div>
         </div>
       </div>
     </div>

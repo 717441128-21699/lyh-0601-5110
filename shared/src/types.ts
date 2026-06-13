@@ -8,7 +8,7 @@ export type CompetitionStatus = 'waiting' | 'in_progress' | 'finished';
 
 export type TradeStatus = 'listed' | 'sold' | 'cancelled';
 
-export type GuildRole = 'member' | 'officer' | 'leader';
+export type GuildRole = 'member' | 'architect' | 'planner' | 'chief';
 
 export interface Position {
   x: number;
@@ -102,11 +102,23 @@ export interface Guild {
   id: string;
   name: string;
   leaderId: string;
-  members: { userId: string; role: GuildRole; contribution: number }[];
+  members: { userId: string; username: string; role: GuildRole; contribution: number }[];
   planningCenterLevel: number;
   materialBankLevel: number;
   totalGold: number;
   totalMaterials: number;
+  createdAt: number;
+}
+
+export type GuildApplicationStatus = 'pending' | 'approved' | 'rejected';
+
+export interface GuildApplication {
+  id: string;
+  guildId: string;
+  userId: string;
+  username: string;
+  status: GuildApplicationStatus;
+  message: string;
   createdAt: number;
 }
 

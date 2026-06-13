@@ -264,6 +264,23 @@
   color: #4ade80;
 }
 
+.event-new {
+  animation: eventPulse 0.8s ease-in-out 3;
+  box-shadow: 0 0 12px rgba(251, 191, 36, 0.6);
+  border: 1px solid rgba(251, 191, 36, 0.5);
+}
+
+@keyframes eventPulse {
+  0%, 100% {
+    transform: scale(1);
+    box-shadow: 0 0 12px rgba(251, 191, 36, 0.6);
+  }
+  50% {
+    transform: scale(1.03);
+    box-shadow: 0 0 20px rgba(251, 191, 36, 0.8);
+  }
+}
+
 .canvas-wrap {
   flex: 1;
   display: flex;

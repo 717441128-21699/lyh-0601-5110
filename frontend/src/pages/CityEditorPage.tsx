@@ -2,6 +2,7 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { cityApi } from '../api';
 import { useAppStore } from '../store/appStore';
+import { useSkillCooldown } from '../hooks/useSkillCooldown';
 import type { City, Building, BuildingType, CityStyle, Position } from '@shared/types';
 import { BUILDING_STATS, COLORS, GRID_SIZE } from '@shared';
 import '../styles/editor.css';
@@ -34,8 +35,11 @@ export default function CityEditorPage() {
   const [hoverCell, setHoverCell] = useState<Position | null>(null);
   const [placingMode, setPlacingMode] = useState(true);
   const [teleportMode, setTeleportMode] = useState(false);
+  const [newEventIds, setNewEventIds] = useState<Set<string>>(new Set());
+  const prevEventIdsRef = useRef<Set<string>>(new Set());
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const { addNotification, user } = useAppStore();
+  const { getSkill, triggerCooldown, formatRemaining } = useSkillCooldown();
 
   useEffect(() => {
     if (id) {
@@ -48,6 +52,34 @@ export default function CityEditorPage() {
       setSelectedStyle(city.style);
     }
   }, [city]);
+
+  useEffect(() => {
+    if (!city || city.events.length === 0) return;
+
+    const currentIds = new Set(city.events.map(e => e.id));
+    const prevIds = prevEventIdsRef.current;
+
+    if (prevIds.size > 0) {
+      const newOnes = city.events.filter(e => !prevIds.has(e.id));
+      if (newOnes.length > 0) {
+        const newIds = new Set(newOnes.map(e => e.id));
+        setNewEventIds(newIds);
+
+        newOnes.forEach(evt => {
+          const type = evt.type === 'traffic_jam' ? 'warning'
+            : evt.type === 'magic_depletion' ? 'error'
+            : 'success';
+          addNotification(type, evt.message);
+        });
+
+        setTimeout(() => {
+          setNewEventIds(new Set());
+        }, 3000);
+      }
+    }
+
+    prevEventIdsRef.current = currentIds;
+  }, [city?.events]);
 
   const loadCity = async () => {
     setLoading(true);
@@ -224,6 +256,7 @@ export default function CityEditorPage() {
         setCity(updated);
         setTeleportMode(false);
         setSelectedBuilding(null);
+        triggerCooldown('teleport_building', 30000);
         addNotification('success', '建筑瞬移成功！');
       } catch (err: any) {
         addNotification('error', err.response?.data?.error || '瞬移失败');
@@ -367,8 +400,14 @@ export default function CityEditorPage() {
                     <div className="selected-detail">风格：{STYLE_LABELS[selectedBuilding.style]}</div>
                     <div className="selected-detail">等级：{selectedBuilding.level}</div>
                     <div className="selected-actions">
-                      <button className="btn-primary" onClick={() => setTeleportMode(true)} disabled={teleportMode}>
+                      <button
+                        className="btn-primary"
+                        onClick={() => setTeleportMode(true)}
+                        disabled={teleportMode || !getSkill('teleport_building').ready}
+                      >
                         ✨ 瞬移建筑
+                        {!getSkill('teleport_building').ready &&
+                          ` (${formatRemaining(getSkill('teleport_building').remaining)})`}
                       </button>
                       <button className="btn-secondary danger" onClick={handleDelete}>
                         🗑️ 拆除
@@ -390,7 +429,10 @@ export default function CityEditorPage() {
                 <div className="hint">暂无事件</div>
               ) : (
                 city.events.map(evt => (
-                  <div key={evt.id} className={'event-item event-' + evt.type}>
+                  <div
+                    key={evt.id}
+                    className={'event-item event-' + evt.type + (newEventIds.has(evt.id) ? ' event-new' : '')}
+                  >
                     <span className="event-type">
                       {evt.type === 'traffic_jam' ? '🚧' : evt.type === 'magic_depletion' ? '⚠️' : '💡'}
                     </span>

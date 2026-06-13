@@ -1,11 +1,14 @@
 import { Router } from 'express';
-import { getLeaderboard, getWeeklyReport } from '../services/leaderboardService';
+import { getLeaderboard, getWeeklyReport, type LeaderboardType } from '../services/leaderboardService';
 
 const router = Router();
 
 router.get('/', async (req, res) => {
   try {
-    const leaderboard = await getLeaderboard();
+    const type = (req.query.type as LeaderboardType) || 'city_score';
+    const validTypes: LeaderboardType[] = ['city_score', 'building_favorites', 'guild_contribution'];
+    const safeType = validTypes.includes(type) ? type : 'city_score';
+    const leaderboard = await getLeaderboard(safeType);
     res.json(leaderboard);
   } catch (err: any) {
     res.status(400).json({ error: err.message });

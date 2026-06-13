@@ -1,13 +1,31 @@
 import pool from '../db/pool';
 import redis from '../db/redis';
 
-const LEADERBOARD_CACHE_KEY = 'leaderboard:cached';
+export type LeaderboardType = 'city_score' | 'building_favorites' | 'guild_contribution';
+
+const CACHE_KEYS: Record<LeaderboardType, string> = {
+  city_score: 'leaderboard:city_score',
+  building_favorites: 'leaderboard:building_favorites',
+  guild_contribution: 'leaderboard:guild_contribution',
+};
 const CACHE_TTL = 300;
 
-export async function getLeaderboard() {
-  const cached = await redis.get(LEADERBOARD_CACHE_KEY);
+export async function getLeaderboard(type: LeaderboardType = 'city_score') {
+  const cacheKey = CACHE_KEYS[type] || CACHE_KEYS.city_score;
+  const cached = await redis.get(cacheKey);
   if (cached) {
     return JSON.parse(cached);
+  }
+
+  let orderBy = 'city_score DESC';
+  let selectField = 'city_score';
+
+  if (type === 'building_favorites') {
+    orderBy = 'building_favorites DESC';
+    selectField = 'building_favorites';
+  } else if (type === 'guild_contribution') {
+    orderBy = 'guild_contribution DESC';
+    selectField = 'guild_contribution';
   }
 
   const result = await pool.query(`
@@ -19,7 +37,7 @@ export async function getLeaderboard() {
     LEFT JOIN cities c ON c.user_id = u.id
     LEFT JOIN guild_members gm ON gm.user_id = u.id
     GROUP BY u.id, u.username, u.points, gm.contribution
-    ORDER BY city_score DESC, building_favorites DESC, guild_contribution DESC
+    ORDER BY ${orderBy}
     LIMIT 100
   `);
 
@@ -32,12 +50,16 @@ export async function getLeaderboard() {
     rank: idx + 1,
   }));
 
-  await redis.setex(LEADERBOARD_CACHE_KEY, CACHE_TTL, JSON.stringify(entries));
+  await redis.setex(cacheKey, CACHE_TTL, JSON.stringify(entries));
   return entries;
 }
 
-export async function invalidateLeaderboard() {
-  await redis.del(LEADERBOARD_CACHE_KEY);
+export async function invalidateLeaderboard(type?: LeaderboardType) {
+  if (type) {
+    await redis.del(CACHE_KEYS[type]);
+  } else {
+    await Promise.all(Object.values(CACHE_KEYS).map(k => redis.del(k)));
+  }
 }
 
 export async function getWeeklyReport() {

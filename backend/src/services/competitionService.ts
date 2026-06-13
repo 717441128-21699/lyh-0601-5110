@@ -152,21 +152,18 @@ function mapCompetition(row: any): Competition {
   };
 }
 
-export async function useBeautifySkill(userId: string): Promise<{ bonus: number }> {
-  const skillResult = await pool.query(
-    'SELECT last_used FROM skills WHERE user_id = $1 AND name = $2',
-    [userId, 'beautify_environment']
-  );
-  const lastUsed = skillResult.rows[0]?.last_used || 0;
-  const cooldown = 60000;
-  if (Date.now() - lastUsed < cooldown) {
-    throw new Error(`美化技能冷却中，剩余 ${Math.ceil((cooldown - (Date.now() - lastUsed)) / 1000)} 秒`);
+import { checkSkillCooldown, useSkill, getUserSkills } from './skillService';
+
+export async function useBeautifySkill(userId: string): Promise<{ bonus: number; cooldown: number }> {
+  const canUse = await checkSkillCooldown(userId, 'beautify_environment');
+  if (!canUse) {
+    const skills = await getUserSkills(userId);
+    const skill = skills.find(s => s.name === 'beautify_environment');
+    const remaining = skill?.remainingCooldown || 60000;
+    throw new Error(`美化技能冷却中，剩余 ${Math.ceil(remaining / 1000)} 秒`);
   }
 
-  await pool.query(
-    'UPDATE skills SET last_used = $1 WHERE user_id = $2 AND name = $2',
-    [Date.now(), userId, 'beautify_environment']
-  );
+  const skill = await useSkill(userId, 'beautify_environment');
 
-  return { bonus: 5 };
+  return { bonus: 5, cooldown: skill.cooldown };
 }

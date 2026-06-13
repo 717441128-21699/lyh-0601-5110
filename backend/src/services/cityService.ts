@@ -3,6 +3,7 @@ import { v4 as uuidv4 } from 'uuid';
 import type { City, Building, CityStyle, BuildingType, Position } from '@magic-city/shared';
 import { calculateCityMetrics, checkCityEvents, canPlaceBuilding } from '@magic-city/shared';
 import { BUILDING_STATS, GRID_SIZE } from '@magic-city/shared';
+import { checkSkillCooldown, useSkill } from './skillService';
 
 export async function getUserCities(userId: string): Promise<City[]> {
   const result = await pool.query(
@@ -102,14 +103,12 @@ export async function teleportBuilding(
   const building = city.buildings.find(b => b.id === buildingId);
   if (!building) throw new Error('建筑不存在');
 
-  const skillResult = await pool.query(
-    'SELECT last_used FROM skills WHERE user_id = $1 AND name = $2',
-    [userId, 'teleport_building']
-  );
-  const lastUsed = skillResult.rows[0]?.last_used || 0;
-  const cooldown = 30000;
-  if (Date.now() - lastUsed < cooldown) {
-    throw new Error(`瞬移技能冷却中，剩余 ${Math.ceil((cooldown - (Date.now() - lastUsed)) / 1000)} 秒`);
+  const canUse = await checkSkillCooldown(userId, 'teleport_building');
+  if (!canUse) {
+    const skills = await (await import('./skillService')).getUserSkills(userId);
+    const skill = skills.find(s => s.name === 'teleport_building');
+    const remaining = skill?.remainingCooldown || 30000;
+    throw new Error(`瞬移技能冷却中，剩余 ${Math.ceil(remaining / 1000)} 秒`);
   }
 
   const size = BUILDING_STATS[building.type].size;
@@ -122,10 +121,7 @@ export async function teleportBuilding(
     'UPDATE buildings SET pos_x = $1, pos_y = $2 WHERE id = $3',
     [newPosition.x, newPosition.y, buildingId]
   );
-  await pool.query(
-    'UPDATE skills SET last_used = $1 WHERE user_id = $2 AND name = $2',
-    [Date.now(), userId, 'teleport_building']
-  );
+  await useSkill(userId, 'teleport_building');
 
   return recalculateAndSave(cityId);
 }
@@ -178,13 +174,17 @@ async function recalculateAndSave(cityId: string): Promise<City> {
     [JSON.stringify(metrics), now, cityId]
   );
 
+  const newEventIds: string[] = [];
   for (const evt of events) {
+    const evtId = uuidv4();
     await pool.query(
       `INSERT INTO city_events (id, city_id, event_type, severity, message, timestamp)
        VALUES ($1, $2, $3, $4, $5, $6)`,
-      [uuidv4(), cityId, evt.type, evt.severity, evt.message, now]
+      [evtId, cityId, evt.type, evt.severity, evt.message, now]
     );
+    newEventIds.push(evtId);
   }
 
-  return { ...city, metrics, updatedAt: now };
+  const freshCity = await getCityById(cityId);
+  return freshCity || { ...city, metrics, updatedAt: now };
 }

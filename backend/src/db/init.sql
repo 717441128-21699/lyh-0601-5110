@@ -133,3 +133,14 @@ CREATE TABLE IF NOT EXISTS leaderboard_cache (
     data JSONB NOT NULL,
     updated_at BIGINT NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS city_favorites (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    city_id UUID NOT NULL REFERENCES cities(id) ON DELETE CASCADE,
+    created_at BIGINT NOT NULL DEFAULT EXTRACT(EPOCH FROM NOW()) * 1000,
+    UNIQUE(user_id, city_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_fav_city ON city_favorites(city_id);
+CREATE INDEX IF NOT EXISTS idx_fav_user ON city_favorites(user_id);

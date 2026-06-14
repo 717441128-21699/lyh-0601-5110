@@ -9,6 +9,92 @@
   padding: 24px;
 }
 
+.stats-trio {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 16px;
+  margin-bottom: 24px;
+}
+
+.trio-card {
+  display: flex;
+  gap: 14px;
+  padding: 20px;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.02);
+  transition: transform 0.2s, box-shadow 0.2s;
+}
+
+.trio-card:hover {
+  transform: translateY(-2px);
+}
+
+.trio-card.trio-city {
+  background: linear-gradient(135deg, rgba(34, 211, 238, 0.1), rgba(34, 211, 238, 0.02));
+  border-color: rgba(34, 211, 238, 0.2);
+}
+
+.trio-card.trio-fav {
+  background: linear-gradient(135deg, rgba(167, 139, 250, 0.1), rgba(167, 139, 250, 0.02));
+  border-color: rgba(167, 139, 250, 0.2);
+}
+
+.trio-card.trio-guild {
+  background: linear-gradient(135deg, rgba(52, 211, 153, 0.1), rgba(52, 211, 153, 0.02));
+  border-color: rgba(52, 211, 153, 0.2);
+}
+
+.trio-icon {
+  font-size: 36px;
+  flex-shrink: 0;
+  width: 56px;
+  height: 56px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(255, 255, 255, 0.06);
+  border-radius: 14px;
+}
+
+.trio-content {
+  flex: 1;
+  min-width: 0;
+}
+
+.trio-content h4 {
+  margin: 0 0 6px 0;
+  font-size: 13px;
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.6);
+}
+
+.trio-big {
+  font-size: 28px;
+  font-weight: 700;
+  color: #fff;
+  line-height: 1.1;
+  margin-bottom: 6px;
+}
+
+.trio-city .trio-big { color: #22d3ee; }
+.trio-fav .trio-big { color: #a78bfa; }
+.trio-guild .trio-big { color: #34d399; }
+
+.trio-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.45);
+}
+
+.trio-meta span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .report-summary {
   display: grid;
   grid-template-columns: repeat(4, 1fr);

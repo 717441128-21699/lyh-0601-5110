@@ -135,6 +135,20 @@ export interface WeeklyReport {
     creativity: number;
     connectivity: number;
   };
+  cityStats: {
+    totalCities: number;
+    avgScore: number;
+    maxScore: number;
+  };
+  favoriteStats: {
+    totalFavorites: number;
+    favoredCities: number;
+    avgPerCity: number;
+  };
+  guildStats: {
+    totalContribution: number;
+    contributingMembers: number;
+  };
 }
 
 export interface LeaderboardEntry {

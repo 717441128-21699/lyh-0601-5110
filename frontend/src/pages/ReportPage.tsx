@@ -169,6 +169,42 @@ ${report.tradePriceTrends.length > 0
       </div>
 
       <div className="report-content" ref={reportRef}>
+        <div className="stats-trio">
+          <div className="trio-card trio-city">
+            <div className="trio-icon">🏙️</div>
+            <div className="trio-content">
+              <h4>城市评分</h4>
+              <div className="trio-big">{report.cityStats.maxScore.toFixed(1)}</div>
+              <div className="trio-meta">
+                <span>共 {report.cityStats.totalCities} 座城市</span>
+                <span>平均 {report.cityStats.avgScore.toFixed(1)} 分</span>
+              </div>
+            </div>
+          </div>
+          <div className="trio-card trio-fav">
+            <div className="trio-icon">⭐</div>
+            <div className="trio-content">
+              <h4>建筑收藏</h4>
+              <div className="trio-big">{report.favoriteStats.totalFavorites}</div>
+              <div className="trio-meta">
+                <span>{report.favoriteStats.favoredCities} 座城市被收藏</span>
+                <span>平均每城 {report.favoriteStats.avgPerCity} 收藏</span>
+              </div>
+            </div>
+          </div>
+          <div className="trio-card trio-guild">
+            <div className="trio-icon">⚔️</div>
+            <div className="trio-content">
+              <h4>公会贡献</h4>
+              <div className="trio-big">{report.guildStats.totalContribution.toLocaleString()}</div>
+              <div className="trio-meta">
+                <span>{report.guildStats.contributingMembers} 位成员贡献</span>
+                <span>人均 {report.guildStats.contributingMembers > 0 ? Math.round(report.guildStats.totalContribution / report.guildStats.contributingMembers).toLocaleString() : 0}</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
         <div className="report-summary">
           <div className="summary-item">
             <span className="summary-label">本周新增城市</span>

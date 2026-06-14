@@ -169,22 +169,79 @@ async function recalculateAndSave(cityId: string): Promise<City> {
   const events = checkCityEvents(city);
   const now = Date.now();
 
+  await pool.query('BEGIN');
+
   await pool.query(
     'UPDATE cities SET metrics = $1, updated_at = $2 WHERE id = $3',
     [JSON.stringify(metrics), now, cityId]
   );
 
-  const newEventIds: string[] = [];
+  await pool.query('DELETE FROM city_events WHERE city_id = $1', [cityId]);
+
   for (const evt of events) {
-    const evtId = uuidv4();
     await pool.query(
       `INSERT INTO city_events (id, city_id, event_type, severity, message, timestamp)
        VALUES ($1, $2, $3, $4, $5, $6)`,
-      [evtId, cityId, evt.type, evt.severity, evt.message, now]
+      [uuidv4(), cityId, evt.type, evt.severity, evt.message, now]
     );
-    newEventIds.push(evtId);
   }
+
+  await pool.query('COMMIT');
 
   const freshCity = await getCityById(cityId);
   return freshCity || { ...city, metrics, updatedAt: now };
+}
+
+export async function toggleFavorite(userId: string, cityId: string): Promise<{ favorited: boolean; count: number }> {
+  const existing = await pool.query(
+    'SELECT id FROM city_favorites WHERE user_id = $1 AND city_id = $2',
+    [userId, cityId]
+  );
+
+  if (existing.rows.length > 0) {
+    await pool.query(
+      'DELETE FROM city_favorites WHERE user_id = $1 AND city_id = $2',
+      [userId, cityId]
+    );
+  } else {
+    const city = await pool.query('SELECT id, user_id FROM cities WHERE id = $1', [cityId]);
+    if (city.rows.length === 0) throw new Error('城市不存在');
+    if (city.rows[0].user_id === userId) throw new Error('不能收藏自己的城市');
+
+    await pool.query(
+      'INSERT INTO city_favorites (user_id, city_id) VALUES ($1, $2)',
+      [userId, cityId]
+    );
+  }
+
+  const countResult = await pool.query(
+    'SELECT COUNT(*) as count FROM city_favorites WHERE city_id = $1',
+    [cityId]
+  );
+
+  return {
+    favorited: existing.rows.length === 0,
+    count: parseInt(countResult.rows[0].count) || 0,
+  };
+}
+
+export async function getCityFavorites(cityId: string, userId?: string): Promise<{ count: number; favorited: boolean }> {
+  const countResult = await pool.query(
+    'SELECT COUNT(*) as count FROM city_favorites WHERE city_id = $1',
+    [cityId]
+  );
+
+  let favorited = false;
+  if (userId) {
+    const fav = await pool.query(
+      'SELECT id FROM city_favorites WHERE user_id = $1 AND city_id = $2',
+      [userId, cityId]
+    );
+    favorited = fav.rows.length > 0;
+  }
+
+  return {
+    count: parseInt(countResult.rows[0].count) || 0,
+    favorited,
+  };
 }

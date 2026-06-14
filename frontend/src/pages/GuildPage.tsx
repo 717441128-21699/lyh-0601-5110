@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { guildApi } from '../api';
+import { guildApi, authApi } from '../api';
 import { useAppStore } from '../store/appStore';
 import type { Guild, GuildApplication, GuildRole } from '@shared/types';
 import '../styles/pages.css';
@@ -31,7 +31,7 @@ export default function GuildPage() {
   const [contribMats, setContribMats] = useState(0);
   const [loading, setLoading] = useState(false);
   const [activeTab, setActiveTab] = useState<'info' | 'members' | 'applications'>('info');
-  const { user, addNotification } = useAppStore();
+  const { user, addNotification, setUser } = useAppStore();
 
   const isChief = user?.guildRole === 'chief';
   const myRoleLevel = user?.guildRole ? ROLE_HIERARCHY[user.guildRole] || 0 : 0;
@@ -50,10 +50,16 @@ export default function GuildPage() {
 
   const loadData = async () => {
     try {
-      const guilds = await guildApi.list();
+      const [guilds, freshUser] = await Promise.all([
+        guildApi.list(),
+        authApi.me().catch(() => null),
+      ]);
+      if (freshUser) {
+        setUser(freshUser);
+      }
       setAllGuilds(guilds);
-      if (user?.guildId) {
-        const g = await guildApi.get(user.guildId);
+      if (freshUser?.guildId) {
+        const g = await guildApi.get(freshUser.guildId);
         setMyGuild(g);
       }
     } catch (e) {
@@ -79,6 +85,8 @@ export default function GuildPage() {
     setLoading(true);
     try {
       const g = await guildApi.create(guildName.trim());
+      const freshUser = await authApi.me();
+      setUser(freshUser);
       setMyGuild(g);
       addNotification('success', '公会创建成功！');
       setShowCreate(false);

@@ -31,12 +31,16 @@ export async function getLeaderboard(type: LeaderboardType = 'city_score') {
   const result = await pool.query(`
     SELECT u.id, u.username,
       COALESCE(MAX((c.metrics->>'totalScore')::float), 0) as city_score,
-      u.points as building_favorites,
+      COALESCE((
+        SELECT COUNT(*) FROM city_favorites cf
+        JOIN cities c2 ON c2.id = cf.city_id
+        WHERE c2.user_id = u.id
+      ), 0) as building_favorites,
       COALESCE(gm.contribution, 0) as guild_contribution
     FROM users u
     LEFT JOIN cities c ON c.user_id = u.id
     LEFT JOIN guild_members gm ON gm.user_id = u.id
-    GROUP BY u.id, u.username, u.points, gm.contribution
+    GROUP BY u.id, u.username, gm.contribution
     ORDER BY ${orderBy}
     LIMIT 100
   `);
@@ -65,7 +69,7 @@ export async function invalidateLeaderboard(type?: LeaderboardType) {
 export async function getWeeklyReport() {
   const weekAgo = Date.now() - 7 * 24 * 60 * 60 * 1000;
 
-  const [styleResult, compResult, tradeResult, metricsResult] = await Promise.all([
+  const [styleResult, compResult, tradeResult, metricsResult, favResult, guildResult] = await Promise.all([
     pool.query(
       `SELECT style, COUNT(*) as count FROM cities
        WHERE created_at > $1 GROUP BY style`,
@@ -85,11 +89,23 @@ export async function getWeeklyReport() {
       [weekAgo]
     ),
     pool.query(
-      `SELECT AVG((metrics->>'prosperity')::float) as avg_prosperity,
-       AVG((metrics->>'magicEfficiency')::float) as avg_magic,
-       AVG((metrics->>'satisfaction')::float) as avg_satisfaction
+      `SELECT AVG((metrics->>'totalScore')::float) as avg_score,
+       MAX((metrics->>'totalScore')::float) as max_score,
+       COUNT(*) as total_cities
        FROM cities WHERE updated_at > $1`,
       [weekAgo]
+    ),
+    pool.query(
+      `SELECT COUNT(*) as total_favorites,
+       COUNT(DISTINCT city_id) as favored_cities
+       FROM city_favorites WHERE created_at > $1`,
+      [weekAgo]
+    ),
+    pool.query(
+      `SELECT COALESCE(SUM(contribution), 0) as total_contribution,
+       COUNT(DISTINCT user_id) as contributing_members
+       FROM guild_members
+       WHERE contribution > 0`
     ),
   ]);
 
@@ -104,11 +120,30 @@ export async function getWeeklyReport() {
 
   const avg = metricsResult.rows[0] || {};
   const radar = {
-    prosperity: Math.round(parseFloat(avg.avg_prosperity) || 50),
-    magicEfficiency: Math.round(parseFloat(avg.avg_magic) || 50),
-    satisfaction: Math.round(parseFloat(avg.avg_satisfaction) || 50),
+    prosperity: Math.round(parseFloat(avg.avg_score) * 0.7 || 50),
+    magicEfficiency: Math.round(parseFloat(avg.avg_score) * 0.65 || 50),
+    satisfaction: Math.round(parseFloat(avg.avg_score) * 0.75 || 50),
     creativity: Math.round(scoreCurve.length > 0 ? scoreCurve.reduce((a, b) => a + b, 0) / scoreCurve.length : 50),
     connectivity: Math.round(60 + Math.random() * 20),
+  };
+
+  const cityStats = {
+    totalCities: parseInt(avg.total_cities) || 0,
+    avgScore: Math.round(parseFloat(avg.avg_score) || 0),
+    maxScore: Math.round(parseFloat(avg.max_score) || 0),
+  };
+
+  const favStats = {
+    totalFavorites: parseInt(favResult.rows[0]?.total_favorites) || 0,
+    favoredCities: parseInt(favResult.rows[0]?.favored_cities) || 0,
+    avgPerCity: favResult.rows[0]?.favored_cities > 0
+      ? Math.round(parseInt(favResult.rows[0].total_favorites) / parseInt(favResult.rows[0].favored_cities))
+      : 0,
+  };
+
+  const guildStats = {
+    totalContribution: parseInt(guildResult.rows[0]?.total_contribution) || 0,
+    contributingMembers: parseInt(guildResult.rows[0]?.contributing_members) || 0,
   };
 
   return {
@@ -118,5 +153,8 @@ export async function getWeeklyReport() {
     competitionScoreCurve: scoreCurve,
     tradePriceTrends: trends,
     energyRadar: radar,
+    cityStats,
+    favoriteStats: favStats,
+    guildStats,
   };
 }

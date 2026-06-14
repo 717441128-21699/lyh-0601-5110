@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { guildApi, authApi } from '../api';
 import { useAppStore } from '../store/appStore';
-import type { Guild, GuildApplication, GuildRole } from '@shared/types';
+import type { Guild, GuildApplication, GuildRole, GuildActivity } from '@shared/types';
 import '../styles/pages.css';
 import '../styles/guild.css';
 
@@ -23,6 +23,7 @@ export default function GuildPage() {
   const [myGuild, setMyGuild] = useState<Guild | null>(null);
   const [allGuilds, setAllGuilds] = useState<any[]>([]);
   const [applications, setApplications] = useState<GuildApplication[]>([]);
+  const [activities, setActivities] = useState<GuildActivity[]>([]);
   const [showCreate, setShowCreate] = useState(false);
   const [showApply, setShowApply] = useState<string | null>(null);
   const [applyMessage, setApplyMessage] = useState('');
@@ -30,7 +31,7 @@ export default function GuildPage() {
   const [contribGold, setContribGold] = useState(0);
   const [contribMats, setContribMats] = useState(0);
   const [loading, setLoading] = useState(false);
-  const [activeTab, setActiveTab] = useState<'info' | 'members' | 'applications'>('info');
+  const [activeTab, setActiveTab] = useState<'info' | 'members' | 'applications' | 'activities'>('info');
   const { user, addNotification, setUser } = useAppStore();
 
   const isChief = user?.guildRole === 'chief';
@@ -41,10 +42,13 @@ export default function GuildPage() {
   }, []);
 
   useEffect(() => {
-    if (myGuild && isChief) {
-      loadApplications();
-      const interval = setInterval(loadApplications, 10000);
-      return () => clearInterval(interval);
+    if (myGuild) {
+      loadActivities();
+      if (isChief) {
+        loadApplications();
+        const interval = setInterval(loadApplications, 10000);
+        return () => clearInterval(interval);
+      }
     }
   }, [myGuild?.id, isChief]);
 
@@ -72,6 +76,16 @@ export default function GuildPage() {
     try {
       const apps = await guildApi.getApplications(myGuild.id);
       setApplications(apps);
+    } catch (e) {
+      console.error(e);
+    }
+  };
+
+  const loadActivities = async () => {
+    if (!myGuild) return;
+    try {
+      const acts = await guildApi.getActivities(myGuild.id, 30);
+      setActivities(acts);
     } catch (e) {
       console.error(e);
     }
@@ -200,6 +214,12 @@ export default function GuildPage() {
             🏛️ 公会概况
           </button>
           <button
+            className={'tab-btn' + (activeTab === 'activities' ? ' active' : '')}
+            onClick={() => setActiveTab('activities')}
+          >
+            📜 最近动态
+          </button>
+          <button
             className={'tab-btn' + (activeTab === 'members' ? ' active' : '')}
             onClick={() => setActiveTab('members')}
           >
@@ -300,6 +320,44 @@ export default function GuildPage() {
               </div>
             </div>
           </>
+        )}
+
+        {activeTab === 'activities' && (
+          <div className="section">
+            <h2 className="section-title">最近动态</h2>
+            {activities.length === 0 ? (
+              <div className="empty-state small">
+                <div className="empty-icon">📜</div>
+                <p>暂无动态记录</p>
+              </div>
+            ) : (
+              <div className="activity-list">
+                {activities.map((act) => {
+                  const iconMap: Record<string, string> = {
+                    guild_create: '🏛️',
+                    member_join: '👋',
+                    member_leave: '👋',
+                    member_promote: '⬆️',
+                    contribution: '💰',
+                    building_upgrade: '🔧',
+                  };
+                  const time = new Date(act.createdAt);
+                  const timeStr = `${time.getMonth() + 1}/${time.getDate()} ${time.getHours()}:${String(time.getMinutes()).padStart(2, '0')}`;
+                  return (
+                    <div key={act.id} className={'activity-item act-' + act.activityType}>
+                      <span className="activity-icon">{iconMap[act.activityType] || '📌'}</span>
+                      <div className="activity-content">
+                        <div className="activity-text">
+                          <strong>{act.username || '系统'}</strong> {act.description}
+                        </div>
+                        <div className="activity-time">{timeStr}</div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
         )}
 
         {activeTab === 'members' && (

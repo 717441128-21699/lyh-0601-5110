@@ -47,8 +47,18 @@ export interface City {
   gridSize: number;
   metrics: CityMetrics;
   events: CityEvent[];
+  favoriteCount: number;
+  isFavorited?: boolean;
   createdAt: number;
   updatedAt: number;
+}
+
+export interface CityUpdateResult {
+  city: City;
+  prevMetrics: CityMetrics | null;
+  prevEvents: CityEvent[];
+  newEvents: CityEvent[];
+  removedEvents: CityEvent[];
 }
 
 export interface User {
@@ -119,6 +129,19 @@ export interface GuildApplication {
   username: string;
   status: GuildApplicationStatus;
   message: string;
+  createdAt: number;
+}
+
+export type GuildActivityType = 'member_join' | 'member_leave' | 'member_promote' | 'contribution' | 'guild_create' | 'building_upgrade';
+
+export interface GuildActivity {
+  id: string;
+  guildId: string;
+  userId: string | null;
+  username: string | null;
+  activityType: GuildActivityType;
+  description: string;
+  metadata: Record<string, any>;
   createdAt: number;
 }
 

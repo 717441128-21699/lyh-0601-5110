@@ -1,6 +1,6 @@
 import pool from '../db/pool';
 import { v4 as uuidv4 } from 'uuid';
-import type { Guild, GuildApplication } from '@magic-city/shared';
+import type { Guild, GuildApplication, GuildActivity, GuildActivityType } from '@magic-city/shared';
 
 const ROLE_HIERARCHY: Record<string, number> = {
   member: 1,
@@ -35,6 +35,8 @@ export async function createGuild(leaderId: string, name: string): Promise<Guild
     [guildId, leaderId]
   );
   await pool.query('COMMIT');
+
+  await addActivity(guildId, leaderId, 'guild_create', '创建了公会', { guildName: name });
 
   return getGuildById(guildId) as Promise<Guild>;
 }
@@ -151,6 +153,8 @@ export async function joinGuild(userId: string, guildId: string): Promise<Guild>
   );
   await pool.query('COMMIT');
 
+  await addActivity(guildId, userId, 'member_join', '加入了公会', {});
+
   return getGuildById(guildId) as Promise<Guild>;
 }
 
@@ -187,6 +191,8 @@ export async function approveApplication(guildId: string, applicationId: string,
     [guildId, userId]
   );
   await pool.query('COMMIT');
+
+  await addActivity(guildId, userId, 'member_join', '加入了公会', { approvedBy: approverId });
 
   return getGuildById(guildId) as Promise<Guild>;
 }
@@ -237,6 +243,14 @@ export async function promoteMember(guildId: string, targetUserId: string, newRo
   );
   await pool.query('COMMIT');
 
+  const roleLabels: Record<string, string> = {
+    member: '成员', architect: '建筑师', planner: '规划师', chief: '首席规划师',
+  };
+  await addActivity(guildId, targetUserId, 'member_promote',
+    `晋升为 ${roleLabels[newRole] || newRole}`,
+    { newRole, promotedBy: promoterId }
+  );
+
   return getGuildById(guildId) as Promise<Guild>;
 }
 
@@ -261,6 +275,14 @@ export async function contributeToGuild(userId: string, guildId: string, gold: n
     [gold + materials * 2, userId, guildId]
   );
   await pool.query('COMMIT');
+
+  const parts: string[] = [];
+  if (gold > 0) parts.push(`${gold} 金币`);
+  if (materials > 0) parts.push(`${materials} 材料`);
+  await addActivity(guildId, userId, 'contribution',
+    `贡献了 ${parts.join(' 和 ')}`,
+    { gold, materials, totalContribution: gold + materials * 2 }
+  );
 
   return getGuildById(guildId) as Promise<Guild>;
 }
@@ -294,6 +316,12 @@ export async function upgradeGuildBuilding(
     [goldCost, materialsCost, guildId]
   );
 
+  const buildingName = buildingType === 'planning_center' ? '规划中心' : '材料仓库';
+  await addActivity(guildId, userId, 'building_upgrade',
+    `升级了 ${buildingName} 到 Lv.${currentLevel + 1}`,
+    { buildingType, newLevel: currentLevel + 1, goldCost, materialsCost }
+  );
+
   return getGuildById(guildId) as Promise<Guild>;
 }
 
@@ -304,4 +332,45 @@ export async function listGuilds() {
      FROM guilds g ORDER BY g.created_at DESC LIMIT 50`
   );
   return result.rows;
+}
+
+async function addActivity(
+  guildId: string,
+  userId: string | null,
+  activityType: GuildActivityType,
+  description: string,
+  metadata: Record<string, any> = {}
+): Promise<void> {
+  let username: string | null = null;
+  if (userId) {
+    const userResult = await pool.query('SELECT username FROM users WHERE id = $1', [userId]);
+    username = userResult.rows[0]?.username || null;
+  }
+
+  await pool.query(
+    `INSERT INTO guild_activities (guild_id, user_id, username, activity_type, description, metadata, created_at)
+     VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+    [guildId, userId, username, activityType, description, JSON.stringify(metadata), Date.now()]
+  );
+}
+
+export async function getGuildActivities(guildId: string, limit = 20): Promise<GuildActivity[]> {
+  const result = await pool.query(
+    `SELECT * FROM guild_activities
+     WHERE guild_id = $1
+     ORDER BY created_at DESC
+     LIMIT $2`,
+    [guildId, limit]
+  );
+
+  return result.rows.map((r: any) => ({
+    id: r.id,
+    guildId: r.guild_id,
+    userId: r.user_id,
+    username: r.username,
+    activityType: r.activity_type,
+    description: r.description,
+    metadata: r.metadata || {},
+    createdAt: r.created_at,
+  }));
 }

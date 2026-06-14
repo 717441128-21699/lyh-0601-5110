@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import pool from '../db/pool';
 import { authMiddleware, AuthRequest } from '../middleware/auth';
 import {
   getUserCities, getCityById, createCity,
@@ -6,13 +7,42 @@ import {
   toggleFavorite, getCityFavorites,
 } from '../services/cityService';
 import { invalidateLeaderboard } from '../services/leaderboardService';
+import type { City } from '@magic-city/shared';
 
 const router = Router();
 router.use(authMiddleware);
 
 router.get('/', async (req: AuthRequest, res) => {
   try {
-    const cities = await getUserCities(req.userId!);
+    const cities = await getUserCities(req.userId!, req.userId);
+    res.json(cities);
+  } catch (err: any) {
+    res.status(400).json({ error: err.message });
+  }
+});
+
+router.get('/explore', async (req: AuthRequest, res) => {
+  try {
+    const page = parseInt(req.query.page as string) || 1;
+    const limit = parseInt(req.query.limit as string) || 20;
+    const offset = (page - 1) * limit;
+
+    const result = await pool.query(
+      `SELECT c.*, 
+        (SELECT COUNT(*) FROM city_favorites cf WHERE cf.city_id = c.id) as fav_count
+       FROM cities c 
+       WHERE c.user_id != $1
+       ORDER BY fav_count DESC, c.updated_at DESC
+       LIMIT $2 OFFSET $3`,
+      [req.userId, limit, offset]
+    );
+
+    const cities: City[] = [];
+    for (const row of result.rows) {
+      const city = await getCityById(row.id, req.userId);
+      if (city) cities.push(city);
+    }
+
     res.json(cities);
   } catch (err: any) {
     res.status(400).json({ error: err.message });
@@ -21,7 +51,7 @@ router.get('/', async (req: AuthRequest, res) => {
 
 router.get('/:id', async (req: AuthRequest, res) => {
   try {
-    const city = await getCityById(req.params.id);
+    const city = await getCityById(req.params.id, req.userId);
     if (!city) return res.status(404).json({ error: '城市不存在' });
     res.json(city);
   } catch (err: any) {

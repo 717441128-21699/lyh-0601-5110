@@ -1,26 +1,26 @@
 import pool from '../db/pool';
 import { v4 as uuidv4 } from 'uuid';
-import type { City, Building, CityStyle, BuildingType, Position } from '@magic-city/shared';
+import type { City, Building, CityStyle, BuildingType, Position, CityUpdateResult } from '@magic-city/shared';
 import { calculateCityMetrics, checkCityEvents, canPlaceBuilding } from '@magic-city/shared';
 import { BUILDING_STATS, GRID_SIZE } from '@magic-city/shared';
 import { checkSkillCooldown, useSkill } from './skillService';
 
-export async function getUserCities(userId: string): Promise<City[]> {
+export async function getUserCities(userId: string, currentUserId?: string): Promise<City[]> {
   const result = await pool.query(
     'SELECT * FROM cities WHERE user_id = $1 ORDER BY updated_at DESC',
     [userId]
   );
   const cities: City[] = [];
   for (const row of result.rows) {
-    cities.push(await loadCityWithDetails(row));
+    cities.push(await loadCityWithDetails(row, currentUserId));
   }
   return cities;
 }
 
-export async function getCityById(cityId: string): Promise<City | null> {
+export async function getCityById(cityId: string, currentUserId?: string): Promise<City | null> {
   const result = await pool.query('SELECT * FROM cities WHERE id = $1', [cityId]);
   if (result.rows.length === 0) return null;
-  return loadCityWithDetails(result.rows[0]);
+  return loadCityWithDetails(result.rows[0], currentUserId);
 }
 
 export async function createCity(
@@ -44,7 +44,7 @@ export async function addBuilding(
   type: BuildingType,
   style: CityStyle,
   position: Position
-): Promise<City> {
+): Promise<CityUpdateResult> {
   const city = await getCityById(cityId);
   if (!city) throw new Error('城市不存在');
   if (city.userId !== userId) throw new Error('无权限修改此城市');
@@ -75,7 +75,7 @@ export async function addBuilding(
   return updatedCity;
 }
 
-export async function removeBuilding(cityId: string, userId: string, buildingId: string): Promise<City> {
+export async function removeBuilding(cityId: string, userId: string, buildingId: string): Promise<CityUpdateResult> {
   const city = await getCityById(cityId);
   if (!city) throw new Error('城市不存在');
   if (city.userId !== userId) throw new Error('无权限修改此城市');
@@ -95,7 +95,7 @@ export async function teleportBuilding(
   userId: string,
   buildingId: string,
   newPosition: Position
-): Promise<City> {
+): Promise<CityUpdateResult> {
   const city = await getCityById(cityId);
   if (!city) throw new Error('城市不存在');
   if (city.userId !== userId) throw new Error('无权限修改此城市');
@@ -126,14 +126,27 @@ export async function teleportBuilding(
   return recalculateAndSave(cityId);
 }
 
-async function loadCityWithDetails(row: any): Promise<City> {
-  const [buildingsResult, eventsResult] = await Promise.all([
+async function loadCityWithDetails(row: any, currentUserId?: string): Promise<City> {
+  const [buildingsResult, eventsResult, favResult] = await Promise.all([
     pool.query('SELECT * FROM buildings WHERE city_id = $1', [row.id]),
     pool.query(
       'SELECT * FROM city_events WHERE city_id = $1 ORDER BY timestamp DESC LIMIT 20',
       [row.id]
     ),
+    pool.query(
+      'SELECT COUNT(*) as count FROM city_favorites WHERE city_id = $1',
+      [row.id]
+    ),
   ]);
+
+  let isFavorited = false;
+  if (currentUserId) {
+    const favCheck = await pool.query(
+      'SELECT id FROM city_favorites WHERE city_id = $1 AND user_id = $2',
+      [row.id, currentUserId]
+    );
+    isFavorited = favCheck.rows.length > 0;
+  }
 
   return {
     id: row.id,
@@ -156,17 +169,22 @@ async function loadCityWithDetails(row: any): Promise<City> {
       message: e.message,
       timestamp: e.timestamp,
     })),
+    favoriteCount: parseInt(favResult.rows[0]?.count) || 0,
+    isFavorited,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
 }
 
-async function recalculateAndSave(cityId: string): Promise<City> {
-  const city = await getCityById(cityId);
-  if (!city) throw new Error('城市不存在');
+async function recalculateAndSave(cityId: string): Promise<CityUpdateResult> {
+  const oldCity = await getCityById(cityId);
+  if (!oldCity) throw new Error('城市不存在');
 
-  const metrics = calculateCityMetrics(city);
-  const events = checkCityEvents(city);
+  const prevMetrics = { ...oldCity.metrics };
+  const prevEvents = [...oldCity.events];
+
+  const metrics = calculateCityMetrics(oldCity);
+  const events = checkCityEvents(oldCity);
   const now = Date.now();
 
   await pool.query('BEGIN');
@@ -178,18 +196,38 @@ async function recalculateAndSave(cityId: string): Promise<City> {
 
   await pool.query('DELETE FROM city_events WHERE city_id = $1', [cityId]);
 
+  const newEventIds: string[] = [];
   for (const evt of events) {
+    const id = uuidv4();
+    newEventIds.push(id);
     await pool.query(
       `INSERT INTO city_events (id, city_id, event_type, severity, message, timestamp)
        VALUES ($1, $2, $3, $4, $5, $6)`,
-      [uuidv4(), cityId, evt.type, evt.severity, evt.message, now]
+      [id, cityId, evt.type, evt.severity, evt.message, now]
     );
   }
 
   await pool.query('COMMIT');
 
   const freshCity = await getCityById(cityId);
-  return freshCity || { ...city, metrics, updatedAt: now };
+  const finalCity = freshCity || { ...oldCity, metrics, updatedAt: now };
+
+  const eventKey = (e: { type: string; severity: number; message: string }) =>
+    `${e.type}-${e.severity}-${e.message.slice(0, 20)}`;
+
+  const prevKeys = new Set(prevEvents.map(eventKey));
+  const currKeys = new Set(finalCity.events.map(eventKey));
+
+  const newEvents = finalCity.events.filter(e => !prevKeys.has(eventKey(e)));
+  const removedEvents = prevEvents.filter(e => !currKeys.has(eventKey(e)));
+
+  return {
+    city: finalCity,
+    prevMetrics,
+    prevEvents,
+    newEvents,
+    removedEvents,
+  };
 }
 
 export async function toggleFavorite(userId: string, cityId: string): Promise<{ favorited: boolean; count: number }> {

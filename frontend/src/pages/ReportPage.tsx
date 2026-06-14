@@ -15,22 +15,35 @@ export default function ReportPage() {
   const [report, setReport] = useState<WeeklyReport | null>(null);
   const [loading, setLoading] = useState(true);
   const [exporting, setExporting] = useState(false);
+  const [weekOffset, setWeekOffset] = useState(0);
   const reportRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    loadReport();
-  }, []);
+  const WEEKS = 4;
 
-  const loadReport = async () => {
+  useEffect(() => {
+    loadReport(weekOffset);
+  }, [weekOffset]);
+
+  const loadReport = async (offset: number) => {
     setLoading(true);
     try {
-      const data = await leaderboardApi.report();
+      const data = await leaderboardApi.report(offset);
       setReport(data);
     } catch (e) {
       console.error(e);
     } finally {
       setLoading(false);
     }
+  };
+
+  const formatWeekLabel = (offset: number) => {
+    const now = Date.now();
+    const weekMs = 7 * 24 * 60 * 60 * 1000;
+    const weekEnd = new Date(now - offset * weekMs);
+    const weekStart = new Date(now - (offset + 1) * weekMs);
+    const fmt = (d: Date) => `${d.getMonth() + 1}/${d.getDate()}`;
+    if (offset === 0) return `本周 (${fmt(weekStart)} - ${fmt(weekEnd)})`;
+    return `第 ${offset + 1} 周前 (${fmt(weekStart)} - ${fmt(weekEnd)})`;
   };
 
   if (loading || !report) {
@@ -166,6 +179,18 @@ ${report.tradePriceTrends.length > 0
             {exporting ? '⏳ 生成中...' : '📥 导出PDF'}
           </button>
         </div>
+      </div>
+
+      <div className="week-selector">
+        {Array.from({ length: WEEKS }).map((_, i) => (
+          <button
+            key={i}
+            className={'week-btn' + (weekOffset === i ? ' active' : '')}
+            onClick={() => setWeekOffset(i)}
+          >
+            {formatWeekLabel(i)}
+          </button>
+        ))}
       </div>
 
       <div className="report-content" ref={reportRef}>

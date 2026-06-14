@@ -127,6 +127,20 @@ CREATE TABLE IF NOT EXISTS guild_applications (
 
 CREATE INDEX IF NOT EXISTS idx_guild_apps_status ON guild_applications(status);
 
+CREATE TABLE IF NOT EXISTS guild_activities (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    guild_id UUID NOT NULL REFERENCES guilds(id) ON DELETE CASCADE,
+    user_id UUID REFERENCES users(id) ON DELETE SET NULL,
+    username VARCHAR(50),
+    activity_type VARCHAR(50) NOT NULL,
+    description TEXT NOT NULL,
+    metadata JSONB DEFAULT '{}'::jsonb,
+    created_at BIGINT NOT NULL DEFAULT EXTRACT(EPOCH FROM NOW()) * 1000
+);
+
+CREATE INDEX IF NOT EXISTS idx_guild_act_guild ON guild_activities(guild_id);
+CREATE INDEX IF NOT EXISTS idx_guild_act_time ON guild_activities(created_at DESC);
+
 CREATE TABLE IF NOT EXISTS leaderboard_cache (
     id SERIAL PRIMARY KEY,
     cache_type VARCHAR(50) NOT NULL,

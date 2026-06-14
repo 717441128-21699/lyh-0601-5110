@@ -3,7 +3,7 @@ import { authMiddleware, AuthRequest } from '../middleware/auth';
 import {
   createGuild, getGuildById, joinGuild, contributeToGuild,
   upgradeGuildBuilding, listGuilds, applyGuild, getGuildApplications,
-  approveApplication, rejectApplication, promoteMember,
+  approveApplication, rejectApplication, promoteMember, getGuildActivities,
 } from '../services/guildService';
 
 const router = Router();
@@ -99,6 +99,16 @@ router.post('/:id/contribute', async (req: AuthRequest, res) => {
     const { gold, materials } = req.body;
     const guild = await contributeToGuild(req.userId!, req.params.id, gold || 0, materials || 0);
     res.json(guild);
+  } catch (err: any) {
+    res.status(400).json({ error: err.message });
+  }
+});
+
+router.get('/:id/activities', async (req: AuthRequest, res) => {
+  try {
+    const limit = parseInt(req.query.limit as string) || 20;
+    const activities = await getGuildActivities(req.params.id, limit);
+    res.json(activities);
   } catch (err: any) {
     res.status(400).json({ error: err.message });
   }

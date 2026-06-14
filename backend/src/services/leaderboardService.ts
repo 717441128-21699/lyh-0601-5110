@@ -66,46 +66,50 @@ export async function invalidateLeaderboard(type?: LeaderboardType) {
   }
 }
 
-export async function getWeeklyReport() {
-  const weekAgo = Date.now() - 7 * 24 * 60 * 60 * 1000;
+export async function getWeeklyReport(weekOffset = 0) {
+  const now = Date.now();
+  const weekMs = 7 * 24 * 60 * 60 * 1000;
+  const weekEnd = now - weekOffset * weekMs;
+  const weekStart = weekEnd - weekMs;
 
   const [styleResult, compResult, tradeResult, metricsResult, favResult, guildResult] = await Promise.all([
     pool.query(
       `SELECT style, COUNT(*) as count FROM cities
-       WHERE created_at > $1 GROUP BY style`,
-      [weekAgo]
+       WHERE created_at > $1 AND created_at <= $2 GROUP BY style`,
+      [weekStart, weekEnd]
     ),
     pool.query(
       `SELECT jsonb_array_elements(city_blueprints)->>'score' as score
-       FROM competitions WHERE status = 'finished' AND end_time > $1
+       FROM competitions WHERE status = 'finished' AND end_time > $1 AND end_time <= $2
        LIMIT 50`,
-      [weekAgo]
+      [weekStart, weekEnd]
     ),
     pool.query(
       `SELECT to_char(to_timestamp(timestamp/1000)::date, 'YYYY-MM-DD') as date,
        AVG(price) as avg_price
-       FROM trade_history WHERE timestamp > $1
+       FROM trade_history WHERE timestamp > $1 AND timestamp <= $2
        GROUP BY date ORDER BY date`,
-      [weekAgo]
+      [weekStart, weekEnd]
     ),
     pool.query(
       `SELECT AVG((metrics->>'totalScore')::float) as avg_score,
        MAX((metrics->>'totalScore')::float) as max_score,
        COUNT(*) as total_cities
-       FROM cities WHERE updated_at > $1`,
-      [weekAgo]
+       FROM cities WHERE updated_at > $1 AND updated_at <= $2`,
+      [weekStart, weekEnd]
     ),
     pool.query(
       `SELECT COUNT(*) as total_favorites,
        COUNT(DISTINCT city_id) as favored_cities
-       FROM city_favorites WHERE created_at > $1`,
-      [weekAgo]
+       FROM city_favorites WHERE created_at > $1 AND created_at <= $2`,
+      [weekStart, weekEnd]
     ),
     pool.query(
       `SELECT COALESCE(SUM(contribution), 0) as total_contribution,
        COUNT(DISTINCT user_id) as contributing_members
        FROM guild_members
-       WHERE contribution > 0`
+       WHERE contribution > 0 AND updated_at > $1 AND updated_at <= $2`,
+      [weekStart, weekEnd]
     ),
   ]);
 
@@ -147,8 +151,9 @@ export async function getWeeklyReport() {
   };
 
   return {
-    weekStart: weekAgo,
-    weekEnd: Date.now(),
+    weekStart,
+    weekEnd,
+    weekOffset,
     styleUsageHeatmap: heatmap,
     competitionScoreCurve: scoreCurve,
     tradePriceTrends: trends,

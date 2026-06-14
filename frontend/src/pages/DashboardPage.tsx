@@ -13,24 +13,57 @@ const STYLE_INFO: Record<CityStyle, { label: string; color: string; desc: string
 
 export default function DashboardPage() {
   const [cities, setCities] = useState<City[]>([]);
+  const [exploreCities, setExploreCities] = useState<City[]>([]);
+  const [tab, setTab] = useState<'mine' | 'explore'>('mine');
   const [showCreate, setShowCreate] = useState(false);
   const [newName, setNewName] = useState('');
   const [newStyle, setNewStyle] = useState<CityStyle>('classical');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [totalFavorites, setTotalFavorites] = useState(0);
   const { user, addNotification } = useAppStore();
   const navigate = useNavigate();
 
   useEffect(() => {
-    loadCities();
-  }, []);
+    if (tab === 'mine') {
+      loadCities();
+    } else {
+      loadExplore();
+    }
+  }, [tab]);
 
   const loadCities = async () => {
     try {
       const data = await cityApi.list();
       setCities(data);
+      const total = data.reduce((sum, c) => sum + c.favoriteCount, 0);
+      setTotalFavorites(total);
     } catch (e) {
       console.error(e);
+    }
+  };
+
+  const loadExplore = async () => {
+    try {
+      const data = await cityApi.explore();
+      setExploreCities(data);
+    } catch (e) {
+      console.error(e);
+    }
+  };
+
+  const handleToggleFavorite = async (cityId: string, e: React.MouseEvent) => {
+    e.stopPropagation();
+    try {
+      const result = await cityApi.toggleFavorite(cityId);
+      setExploreCities(prev => prev.map(c =>
+        c.id === cityId
+          ? { ...c, favoriteCount: result.count, isFavorited: result.favorited }
+          : c
+      ));
+      addNotification('success', result.favorited ? '收藏成功！' : '已取消收藏');
+    } catch (err: any) {
+      addNotification('error', err.response?.data?.error || '操作失败');
     }
   };
 
@@ -52,6 +85,59 @@ export default function DashboardPage() {
     } finally {
       setLoading(false);
     }
+  };
+
+  const renderCityCard = (city: City, showFavorite = false) => {
+    const style = STYLE_INFO[city.style];
+    return (
+      <div
+        key={city.id}
+        className="city-card"
+        style={{ borderColor: style.color + '50' }}
+        onClick={() => navigate(`/city/${city.id}`)}
+      >
+        <div className="city-card-header" style={{ background: `linear-gradient(135deg, ${style.color}33, transparent)` }}>
+          <span className="city-style-icon">{style.icon}</span>
+          <span className="city-style-tag" style={{ color: style.color, borderColor: style.color }}>
+            {style.label}
+          </span>
+          {showFavorite && (
+            <button
+              className={'fav-btn' + (city.isFavorited ? ' favorited' : '')}
+              onClick={(e) => handleToggleFavorite(city.id, e)}
+            >
+              {city.isFavorited ? '❤️' : '🤍'} <span>{city.favoriteCount}</span>
+            </button>
+          )}
+        </div>
+        <h3 className="city-name">{city.name}</h3>
+        <div className="city-metrics">
+          <div className="metric">
+            <span className="metric-label">综合</span>
+            <span className="metric-value" style={{ color: '#22d3ee' }}>{city.metrics.totalScore.toFixed(1)}</span>
+          </div>
+          <div className="metric">
+            <span className="metric-label">繁荣</span>
+            <span className="metric-value" style={{ color: '#fbbf24' }}>{city.metrics.prosperity.toFixed(1)}</span>
+          </div>
+          <div className="metric">
+            <span className="metric-label">魔力</span>
+            <span className="metric-value" style={{ color: '#a78bfa' }}>{city.metrics.magicEfficiency.toFixed(1)}</span>
+          </div>
+          <div className="metric">
+            <span className="metric-label">满意</span>
+            <span className="metric-value" style={{ color: '#34d399' }}>{city.metrics.satisfaction.toFixed(1)}</span>
+          </div>
+        </div>
+        <div className="city-footer">
+          <span>🏗️ {city.buildings.length} 座建筑</span>
+          <span>📝 {city.events.length} 条事件</span>
+          {!showFavorite && city.favoriteCount > 0 && (
+            <span>❤️ {city.favoriteCount}</span>
+          )}
+        </div>
+      </div>
+    );
   };
 
   return (
@@ -96,63 +182,55 @@ export default function DashboardPage() {
               <div className="stat-label">城市数量</div>
             </div>
           </div>
+          <div className="stat-card">
+            <div className="stat-icon" style={{ background: 'rgba(244, 63, 94, 0.2)' }}>❤️</div>
+            <div>
+              <div className="stat-value">{totalFavorites}</div>
+              <div className="stat-label">被收藏总数</div>
+            </div>
+          </div>
         </div>
       )}
 
-      <div className="section-header">
-        <h2>我的城市</h2>
+      <div className="tab-nav">
+        <button className={'tab-btn' + (tab === 'mine' ? ' active' : '')} onClick={() => setTab('mine')}>
+          🏙️ 我的城市
+        </button>
+        <button className={'tab-btn' + (tab === 'explore' ? ' active' : '')} onClick={() => setTab('explore')}>
+          🔍 发现城市
+        </button>
       </div>
 
-      {cities.length === 0 ? (
-        <div className="empty-state">
-          <div className="empty-icon">🏗️</div>
-          <h3>还没有创建城市</h3>
-          <p>点击上方"新建城市"按钮开始你的魔法都市之旅</p>
-        </div>
-      ) : (
-        <div className="city-grid">
-          {cities.map((city) => {
-            const style = STYLE_INFO[city.style];
-            return (
-              <div
-                key={city.id}
-                className="city-card"
-                style={{ borderColor: style.color + '50' }}
-                onClick={() => navigate(`/city/${city.id}`)}
-              >
-                <div className="city-card-header" style={{ background: `linear-gradient(135deg, ${style.color}33, transparent)` }}>
-                  <span className="city-style-icon">{style.icon}</span>
-                  <span className="city-style-tag" style={{ color: style.color, borderColor: style.color }}>
-                    {style.label}
-                  </span>
-                </div>
-                <h3 className="city-name">{city.name}</h3>
-                <div className="city-metrics">
-                  <div className="metric">
-                    <span className="metric-label">综合</span>
-                    <span className="metric-value" style={{ color: '#22d3ee' }}>{city.metrics.totalScore.toFixed(1)}</span>
-                  </div>
-                  <div className="metric">
-                    <span className="metric-label">繁荣</span>
-                    <span className="metric-value" style={{ color: '#fbbf24' }}>{city.metrics.prosperity.toFixed(1)}</span>
-                  </div>
-                  <div className="metric">
-                    <span className="metric-label">魔力</span>
-                    <span className="metric-value" style={{ color: '#a78bfa' }}>{city.metrics.magicEfficiency.toFixed(1)}</span>
-                  </div>
-                  <div className="metric">
-                    <span className="metric-label">满意</span>
-                    <span className="metric-value" style={{ color: '#34d399' }}>{city.metrics.satisfaction.toFixed(1)}</span>
-                  </div>
-                </div>
-                <div className="city-footer">
-                  <span>🏗️ {city.buildings.length} 座建筑</span>
-                  <span>📝 {city.events.length} 条事件</span>
-                </div>
-              </div>
-            );
-          })}
-        </div>
+      {tab === 'mine' && (
+        <>
+          {cities.length === 0 ? (
+            <div className="empty-state">
+              <div className="empty-icon">🏗️</div>
+              <h3>还没有创建城市</h3>
+              <p>点击上方"新建城市"按钮开始你的魔法都市之旅</p>
+            </div>
+          ) : (
+            <div className="city-grid">
+              {cities.map(city => renderCityCard(city))}
+            </div>
+          )}
+        </>
+      )}
+
+      {tab === 'explore' && (
+        <>
+          {exploreCities.length === 0 ? (
+            <div className="empty-state">
+              <div className="empty-icon">🔍</div>
+              <h3>暂无可探索的城市</h3>
+              <p>快去邀请其他规划师一起构建魔法世界吧</p>
+            </div>
+          ) : (
+            <div className="city-grid">
+              {exploreCities.map(city => renderCityCard(city, true))}
+            </div>
+          )}
+        </>
       )}
 
       {showCreate && (

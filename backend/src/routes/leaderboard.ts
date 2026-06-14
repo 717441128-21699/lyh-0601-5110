@@ -17,7 +17,8 @@ router.get('/', async (req, res) => {
 
 router.get('/report', async (req, res) => {
   try {
-    const report = await getWeeklyReport();
+    const weekOffset = parseInt(req.query.weekOffset as string) || 0;
+    const report = await getWeeklyReport(weekOffset);
     res.json(report);
   } catch (err: any) {
     res.status(400).json({ error: err.message });

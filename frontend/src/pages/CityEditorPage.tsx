@@ -3,7 +3,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { cityApi } from '../api';
 import { useAppStore } from '../store/appStore';
 import { useSkillCooldown } from '../hooks/useSkillCooldown';
-import type { City, Building, BuildingType, CityStyle, Position } from '@shared/types';
+import type { City, Building, BuildingType, CityStyle, Position, CityMetrics, CityEvent } from '@shared/types';
 import { BUILDING_STATS, COLORS, GRID_SIZE } from '@shared';
 import '../styles/editor.css';
 
@@ -36,7 +36,10 @@ export default function CityEditorPage() {
   const [placingMode, setPlacingMode] = useState(true);
   const [teleportMode, setTeleportMode] = useState(false);
   const [newEventIds, setNewEventIds] = useState<Set<string>>(new Set());
+  const [removedEvents, setRemovedEvents] = useState<CityEvent[]>([]);
+  const [prevMetrics, setPrevMetrics] = useState<CityMetrics | null>(null);
   const prevEventIdsRef = useRef<Set<string>>(new Set());
+  const diffTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const { addNotification, user } = useAppStore();
   const { getSkill, triggerCooldown, formatRemaining } = useSkillCooldown();
@@ -252,8 +255,8 @@ export default function CityEditorPage() {
 
     if (teleportMode && selectedBuilding) {
       try {
-        const updated = await cityApi.teleportBuilding(city.id, selectedBuilding.id, { x, y });
-        setCity(updated);
+        const result = await cityApi.teleportBuilding(city.id, selectedBuilding.id, { x, y });
+        handleUpdateResult(result);
         setTeleportMode(false);
         setSelectedBuilding(null);
         triggerCooldown('teleport_building', 30000);
@@ -266,8 +269,8 @@ export default function CityEditorPage() {
 
     if (placingMode) {
       try {
-        const updated = await cityApi.addBuilding(city.id, selectedType, selectedStyle, { x, y });
-        setCity(updated);
+        const result = await cityApi.addBuilding(city.id, selectedType, selectedStyle, { x, y });
+        handleUpdateResult(result);
       } catch (err: any) {
         addNotification('error', err.response?.data?.error || '放置失败');
       }
@@ -293,13 +296,55 @@ export default function CityEditorPage() {
   const handleDelete = async () => {
     if (!city || !selectedBuilding) return;
     try {
-      const updated = await cityApi.removeBuilding(city.id, selectedBuilding.id);
-      setCity(updated);
+      const result = await cityApi.removeBuilding(city.id, selectedBuilding.id);
+      handleUpdateResult(result);
       setSelectedBuilding(null);
       addNotification('success', '建筑已拆除，返还50%金币');
     } catch (err: any) {
       addNotification('error', err.response?.data?.error || '拆除失败');
     }
+  };
+
+  const handleUpdateResult = (result: { city: City; prevMetrics: CityMetrics | null; newEvents: CityEvent[]; removedEvents: CityEvent[] }) => {
+    setCity(result.city);
+    if (result.prevMetrics) {
+      setPrevMetrics(result.prevMetrics);
+    }
+
+    if (result.newEvents.length > 0 || result.removedEvents.length > 0) {
+      setNewEventIds(new Set(result.newEvents.map(e => e.id)));
+      setRemovedEvents(result.removedEvents);
+
+      result.newEvents.forEach(evt => {
+        const type = evt.type === 'traffic_jam' ? 'warning'
+          : evt.type === 'magic_depletion' ? 'error'
+          : 'success';
+        addNotification(type, `✨ 新增事件：${evt.message}`);
+      });
+
+      result.removedEvents.forEach(evt => {
+        addNotification('info', `✅ 已消除：${evt.message}`);
+      });
+
+      if (diffTimerRef.current) clearTimeout(diffTimerRef.current);
+      diffTimerRef.current = setTimeout(() => {
+        setNewEventIds(new Set());
+        setRemovedEvents([]);
+        setPrevMetrics(null);
+      }, 5000);
+    }
+  };
+
+  const ScoreDiff = ({ current, prev }: { current: number; prev: number | undefined }) => {
+    if (prev === undefined || prev === null) return null;
+    const diff = current - prev;
+    if (Math.abs(diff) < 0.1) return null;
+    const positive = diff > 0;
+    return (
+      <span className={'score-diff ' + (positive ? 'up' : 'down')}>
+        {positive ? '▲' : '▼'} {Math.abs(diff).toFixed(1)}
+      </span>
+    );
   };
 
   if (loading) {
@@ -323,11 +368,32 @@ export default function CityEditorPage() {
         <div className="editor-scores">
           <div className="score-item total">
             <span>综合评分</span>
-            <strong>{city.metrics.totalScore.toFixed(1)}</strong>
+            <strong>
+              {city.metrics.totalScore.toFixed(1)}
+              <ScoreDiff current={city.metrics.totalScore} prev={prevMetrics?.totalScore} />
+            </strong>
           </div>
-          <div className="score-item"><span>繁荣</span><strong style={{ color: '#fbbf24' }}>{city.metrics.prosperity.toFixed(1)}</strong></div>
-          <div className="score-item"><span>魔力</span><strong style={{ color: '#a78bfa' }}>{city.metrics.magicEfficiency.toFixed(1)}</strong></div>
-          <div className="score-item"><span>满意</span><strong style={{ color: '#34d399' }}>{city.metrics.satisfaction.toFixed(1)}</strong></div>
+          <div className="score-item">
+            <span>繁荣</span>
+            <strong style={{ color: '#fbbf24' }}>
+              {city.metrics.prosperity.toFixed(1)}
+              <ScoreDiff current={city.metrics.prosperity} prev={prevMetrics?.prosperity} />
+            </strong>
+          </div>
+          <div className="score-item">
+            <span>魔力</span>
+            <strong style={{ color: '#a78bfa' }}>
+              {city.metrics.magicEfficiency.toFixed(1)}
+              <ScoreDiff current={city.metrics.magicEfficiency} prev={prevMetrics?.magicEfficiency} />
+            </strong>
+          </div>
+          <div className="score-item">
+            <span>满意</span>
+            <strong style={{ color: '#34d399' }}>
+              {city.metrics.satisfaction.toFixed(1)}
+              <ScoreDiff current={city.metrics.satisfaction} prev={prevMetrics?.satisfaction} />
+            </strong>
+          </div>
         </div>
       </div>
 
@@ -423,22 +489,55 @@ export default function CityEditorPage() {
           </div>
 
           <div className="panel">
-            <h3>事件日志</h3>
+            <h3>
+              事件日志
+              {(newEventIds.size > 0 || removedEvents.length > 0) && (
+                <span className="event-badge">本次变化</span>
+              )}
+            </h3>
             <div className="event-list">
-              {city.events.length === 0 ? (
+              {city.events.length === 0 && removedEvents.length === 0 ? (
                 <div className="hint">暂无事件</div>
               ) : (
-                city.events.map(evt => (
-                  <div
-                    key={evt.id}
-                    className={'event-item event-' + evt.type + (newEventIds.has(evt.id) ? ' event-new' : '')}
-                  >
-                    <span className="event-type">
-                      {evt.type === 'traffic_jam' ? '🚧' : evt.type === 'magic_depletion' ? '⚠️' : '💡'}
-                    </span>
-                    <span className="event-msg">{evt.message}</span>
-                  </div>
-                ))
+                <>
+                  {Array.from(newEventIds).map(id => {
+                    const evt = city.events.find(e => e.id === id);
+                    if (!evt) return null;
+                    return (
+                      <div
+                        key={'new-' + id}
+                        className="event-item event-new event-added"
+                      >
+                        <span className="event-type">✨</span>
+                        <span className="event-msg">新增：{evt.message}</span>
+                        <span className="event-tag tag-new">新增</span>
+                      </div>
+                    );
+                  })}
+
+                  {city.events.filter(e => !newEventIds.has(e.id)).map(evt => (
+                    <div
+                      key={evt.id}
+                      className={'event-item event-' + evt.type}
+                    >
+                      <span className="event-type">
+                        {evt.type === 'traffic_jam' ? '🚧' : evt.type === 'magic_depletion' ? '⚠️' : '💡'}
+                      </span>
+                      <span className="event-msg">{evt.message}</span>
+                    </div>
+                  ))}
+
+                  {removedEvents.map((evt, idx) => (
+                    <div
+                      key={'removed-' + evt.id + '-' + idx}
+                      className="event-item event-removed"
+                    >
+                      <span className="event-type">🧹</span>
+                      <span className="event-msg">已消除：{evt.message}</span>
+                      <span className="event-tag tag-removed">消除</span>
+                    </div>
+                  ))}
+                </>
               )}
             </div>
           </div>
